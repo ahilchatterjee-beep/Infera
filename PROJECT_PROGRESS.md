@@ -1,6 +1,6 @@
 # Mini LLM inference server
 
-Overall status **IN PROGRESS**. Current layer 03. Completed layer 01.
+Overall status **IN PROGRESS**. Current layer 04. Completed layer 01.
 Integration follows the rows in order. Each branch starts from validated develop.
 Only approved releases go to main.
 
@@ -8,8 +8,8 @@ Only approved releases go to main.
 |---|---|---|---|---|---|---|
 | 01 | feature/01-project-foundation | — | COMPLETED | [#1](https://github.com/ahilchatterjee-beep/LLM/issues/1) | [#2](https://github.com/ahilchatterjee-beep/LLM/pull/2) | CPU pytest and Ruff in Actions |
 | 02 | feature/02-model-loading | 01 | IMPLEMENTED | [#3](https://github.com/ahilchatterjee-beep/LLM/issues/3) | [#4](https://github.com/ahilchatterjee-beep/LLM/pull/4) | Qwen2 weights and tokenizer load on CPU and one T4 |
-| 03 | feature/03-tokenization-and-decoding | 02 | REVIEW | [#5](https://github.com/ahilchatterjee-beep/LLM/issues/5) | — | EOS and length tests, 20-prompt baseline |
-| 04 | feature/04-model-architecture | 02–03 | NOT STARTED | — | — | HF intermediate and logits tolerance tests |
+| 03 | feature/03-tokenization-and-decoding | 02 | IMPLEMENTED | [#5](https://github.com/ahilchatterjee-beep/LLM/issues/5) | [#6](https://github.com/ahilchatterjee-beep/LLM/pull/6) | EOS and length tests, 20-prompt baseline |
+| 04 | feature/04-model-architecture | 02–03 | REVIEW | [#7](https://github.com/ahilchatterjee-beep/LLM/issues/7) | — | HF intermediate and logits tolerance tests |
 | 05 | feature/05-kv-cache | 04 | NOT STARTED | — | — | Identical greedy tokens on 50 fixed prompts, cleanup |
 | 06 | feature/06-sampling-engine | 03 | NOT STARTED | — | — | Seeded temperature and top-p per request |
 | 07 | feature/07-batching-engine | 05–06 | NOT STARTED | — | — | Mixed lengths match solo greedy tokens |
@@ -37,3 +37,6 @@ its calendar. Custom Qwen2 and continuous batching remain mandatory.
 
 02 CPU CI passed in PR #4. T4 remains pending.
 03 passed 8 CPU tests and Ruff. Eight greedy IDs including EOS matched HF on the France capital question. All 20 prompts ran at a two-token smoke limit on CPU. Full T4 baseline pending.
+
+03 PR #6 passed CPU CI and merged. GPU baseline pending.
+04 Ruff and 10 CPU tests passed. Official float32 checkpoint on the France prompt matched all 25 reference hidden states and logits with maximum absolute error 0.
