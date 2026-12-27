@@ -1,0 +1,55 @@
+from types import SimpleNamespace
+from unittest.mock import MagicMock
+
+import pytest
+import torch
+from transformers import Qwen2Config, Qwen2ForCausalLM
+
+from engine import loading
+from engine.config import Settings
+
+
+def test_device(monkeypatch):
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+    assert loading.runtime(Settings()) == (torch.device("cpu"), torch.float32)
+    with pytest.raises(RuntimeError, match="CUDA"):
+        loading.runtime(Settings("cuda"))
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    assert loading.runtime(Settings()) == (torch.device("cuda:0"), torch.float16)
+    assert loading.runtime(Settings("cpu"))[1] == torch.float32
+
+
+def test_reference(monkeypatch):
+    monkeypatch.setattr(loading.constants, "HF_HUB_OFFLINE", False)
+    model = Qwen2ForCausalLM(
+        Qwen2Config(
+            vocab_size=32,
+            hidden_size=16,
+            intermediate_size=32,
+            num_hidden_layers=1,
+            num_attention_heads=2,
+            num_key_value_heads=1,
+        )
+    )
+    tokenizer = MagicMock()
+    tokenizer.__len__.return_value = 32
+    tokenizer.return_value = SimpleNamespace(input_ids=torch.tensor([[2, 3]]))
+    for factory, instance in (
+        (loading.AutoTokenizer, tokenizer),
+        (loading.AutoModelForCausalLM, model),
+    ):
+        monkeypatch.setattr(
+            factory, "from_pretrained", MagicMock(return_value=instance)
+        )
+    assert loading.load_reference(Settings("cpu")) == (model, tokenizer)
+    assert not model.training
+    assert loading.AutoTokenizer.from_pretrained.call_args.kwargs["revision"] == (
+        loading.REVISION
+    )
+    with torch.no_grad():
+        model.lm_head.weight.fill_(float("nan"))
+    with pytest.raises(ValueError, match="logits"):
+        loading.validate(model, tokenizer)
+    tokenizer.eos_token_id = None
+    with pytest.raises(ValueError, match="tokenizer"):
+        loading.validate(model, tokenizer)

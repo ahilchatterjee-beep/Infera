@@ -1,0 +1,63 @@
+# Mini LLM inference server
+
+Overall status **IN PROGRESS**. Current layer 14. Completed layer 01.
+Integration follows the rows in order. Each branch starts from validated develop.
+Only approved releases go to main.
+
+| Layer | Branch | Depends on | Status | Issue | PR | Acceptance evidence required |
+|---|---|---|---|---|---|---|
+| 01 | feature/01-project-foundation | — | COMPLETED | [#1](https://github.com/ahilchatterjee-beep/LLM/issues/1) | [#2](https://github.com/ahilchatterjee-beep/LLM/pull/2) | CPU pytest and Ruff in Actions |
+| 02 | feature/02-model-loading | 01 | IMPLEMENTED | [#3](https://github.com/ahilchatterjee-beep/LLM/issues/3) | [#4](https://github.com/ahilchatterjee-beep/LLM/pull/4) | Qwen2 weights and tokenizer load on CPU and one T4 |
+| 03 | feature/03-tokenization-and-decoding | 02 | IMPLEMENTED | [#5](https://github.com/ahilchatterjee-beep/LLM/issues/5) | [#6](https://github.com/ahilchatterjee-beep/LLM/pull/6) | EOS and length tests, 20-prompt baseline |
+| 04 | feature/04-model-architecture | 02–03 | IMPLEMENTED | [#7](https://github.com/ahilchatterjee-beep/LLM/issues/7) | [#8](https://github.com/ahilchatterjee-beep/LLM/pull/8) | HF intermediate and logits tolerance tests |
+| 05 | feature/05-kv-cache | 04 | IMPLEMENTED | [#9](https://github.com/ahilchatterjee-beep/LLM/issues/9) | [#11](https://github.com/ahilchatterjee-beep/LLM/pull/11) | Identical greedy tokens on 50 fixed prompts, cleanup |
+| 06 | feature/06-sampling-engine | 03 | IMPLEMENTED | [#12](https://github.com/ahilchatterjee-beep/LLM/issues/12) | [#13](https://github.com/ahilchatterjee-beep/LLM/pull/13) | Seeded temperature and top-p per request |
+| 07 | feature/07-batching-engine | 05–06 | IMPLEMENTED | [#14](https://github.com/ahilchatterjee-beep/LLM/issues/14) | [#15](https://github.com/ahilchatterjee-beep/LLM/pull/15) | Mixed lengths match solo greedy tokens |
+| 08 | feature/08-request-scheduler | 07 | IMPLEMENTED | [#16](https://github.com/ahilchatterjee-beep/LLM/issues/16) | [#17](https://github.com/ahilchatterjee-beep/LLM/pull/17) | Mid-generation joins, eviction and backpressure |
+| 09 | feature/09-inference-engine-integration | 02–08 | IMPLEMENTED | [#18](https://github.com/ahilchatterjee-beep/LLM/issues/18) | [#19](https://github.com/ahilchatterjee-beep/LLM/pull/19) | End-to-end custom inference |
+| 10 | feature/10-streaming-api | 09 | IMPLEMENTED | [#20](https://github.com/ahilchatterjee-beep/LLM/issues/20) | [#21](https://github.com/ahilchatterjee-beep/LLM/pull/21) | Live SSE tokens and errors |
+| 11 | feature/11-request-management | 08–10 | IMPLEMENTED | [#22](https://github.com/ahilchatterjee-beep/LLM/issues/22) | [#23](https://github.com/ahilchatterjee-beep/LLM/pull/23) | Limits, disconnect and cache release |
+| 12 | feature/12-monitoring-and-metrics | 09–11 | IMPLEMENTED | [#24](https://github.com/ahilchatterjee-beep/LLM/issues/24) | [#25](https://github.com/ahilchatterjee-beep/LLM/pull/25) | Health and metrics under load |
+| 13 | feature/13-benchmarking | 12 | IMPLEMENTED | [#26](https://github.com/ahilchatterjee-beep/LLM/issues/26) | [#27](https://github.com/ahilchatterjee-beep/LLM/pull/27) | 1/8/32 clients, three runs each, median CSV and profiling |
+| 14 | feature/14-vllm-comparison | 13 | REVIEW | [#28](https://github.com/ahilchatterjee-beep/LLM/issues/28) | — | Matched vLLM runs or documented limitation and HF fallback |
+| 15 | feature/15-testing-and-reliability | 09–14 | NOT STARTED | — | — | 32 simultaneous and 500 sequential requests with memory checks |
+| 16 | feature/16-docker-and-ci | 15 | NOT STARTED | — | — | Docker smoke test and green CPU CI |
+| 17 | feature/17-documentation-and-release | 01–16 | NOT STARTED | — | — | Timed clean install, diagram, report, charts and two-minute demo |
+
+## Validation log
+
+01 local CPU validation passed, 4 pytest cases and Ruff lint and format checks.
+[Actions passed](https://github.com/ahilchatterjee-beep/LLM/actions/runs/52098549008).
+GPU validation pending on one Kaggle T4 in float16.
+No known bugs or blockers recorded. Targets to measure include 3x throughput at
+32 users versus serial and under ten minutes from clone to running server.
+Source is Ahil's SRS dated 27 December 2026. The architectural sequence supersedes
+its calendar. Custom Qwen2 and continuous batching remain mandatory.
+02 local CPU suite passed all 6 cases, Ruff checks and pip check passed. Official CPU float32 smoke passed online and offline. Initial offline tokenizer lookup failed and was fixed by using the local snapshot path.
+
+02 CPU CI passed in PR #4. T4 remains pending.
+03 passed 8 CPU tests and Ruff. Eight greedy IDs including EOS matched HF on the France capital question. All 20 prompts ran at a two-token smoke limit on CPU. Full T4 baseline pending.
+
+03 PR #6 passed CPU CI and merged. GPU baseline pending.
+04 Ruff and 10 CPU tests passed. Official float32 checkpoint on the France prompt matched all 25 reference hidden states and logits with maximum absolute error 0.
+
+04 PR #8 passed CPU CI and merged. T4 pending.
+05 CPU tests initially exposed an unset EOS in the tiny fixture. Length-only stopping now handles this case. All 14 tests and Ruff passed after correction, including cleanup on error. Official float32 CPU checkpoint matched all 50 fixed prompts exactly at a four-token cap. T4 pending.
+
+05 PR #11 passed CPU CI and merged. 06 Ruff and 22 CPU tests passed including 32 interleaved draws with identical seeds.
+
+06 PR #13 passed CPU CI. 07 Ruff and 24 tests passed. Three mixed-length official CPU prompts matched 12 of 12 generated IDs from solo execution.
+
+07 PR #15 passed CI. 08 Ruff and 27 tests passed. Eight of 50 concurrent submissions entered the eight-slot queue before admission. FIFO refill and duplicate rejection passed.
+
+08 PR #17 passed CI. 09 Ruff and 29 CPU tests passed. Three real prompts matched six solo tokens each and the worker drained its queue. Simulated inference failure recovery passed.
+
+09 PR #19 passed CI. 10 Ruff and 31 CPU tests passed with a Starlette test client deprecation warning. Live Uvicorn returned seven token events then done on the official CPU model.
+
+10 PR #21 passed CI. 11 Ruff and 32 tests passed. Live disconnect cleared 33 cached positions, returned both scheduler counts to zero and allowed the next request.
+
+11 PR #23 passed CI. 12 Ruff and 33 tests passed. Snapshots verified active and queued counts, two cancellations, one completed generation, an unavailable worker and idle metrics.
+
+12 PR #25 passed CI. 13 Ruff and 36 tests passed. 288 CPU streams completed. Median 32-client throughput reached 1.19x serial at a two-token cap. Target missed. T4 measurements pending Kaggle sign-in.
+
+13 PR #27 passed CI. 14 Ruff and 38 tests passed. vLLM unavailable locally. Three serial CPU fallback trials matched token IDs. HF reached 5.16 tokens/s and custom 4.65 median.

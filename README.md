@@ -1,6 +1,8 @@
 # Mini LLM Inference Server
 
-A PyTorch project for serving Qwen2-0.5B-Instruct on a single GPU. The goal is to stream text to concurrent clients using a custom decoding loop, KV cache and continuous batching.
+A Qwen2-0.5B-Instruct server under development. See [progress](PROJECT_PROGRESS.md)
+for validated capabilities. The engine lives in `engine/`, the HTTP interface
+in `server/`, load tests in `bench/` and CPU checks in `tests/`.
 
 **[Browse the code on develop](https://github.com/ahilchatterjee-beep/LLM/tree/develop)** · [Setup instructions](https://github.com/ahilchatterjee-beep/LLM/blob/develop/README.md) · [Progress and test results](https://github.com/ahilchatterjee-beep/LLM/blob/develop/PROJECT_PROGRESS.md)
 
@@ -10,3 +12,165 @@ Development is underway. The `main` branch is reserved for approved releases. To
 git clone --branch develop https://github.com/ahilchatterjee-beep/LLM.git
 cd LLM
 ```
+
+## Development
+
+From the repository root with Python 3.12, create an environment with
+`python -m venv .venv`. Activate with `.venv\Scripts\Activate.ps1` in PowerShell
+or `source .venv/bin/activate` on Linux. Then run
+
+```sh
+python -m pip install -r requirements-dev.txt
+ruff check .
+ruff format --check .
+python -m pytest -q
+```
+
+Set `LLM_DEVICE` to auto (default), cpu or cuda. Set `LLM_LOG_LEVEL` to DEBUG,
+INFO (default), WARNING, ERROR or CRITICAL. Entry points read the environment
+through `engine.config.Settings.from_env()`. CPU checks require no GPU or weights.
+
+## Validate the reference model
+
+Run `python -m engine.loading` to download the pinned Qwen2-0.5B-Instruct
+tokenizer and safetensors from Hugging Face. The command runs a short forward
+pass, checks output dimensions and finite values, logs the device and exits.
+The first run requires internet access and roughly 1 GB of cache space.
+For subsequent offline runs set `HF_HUB_OFFLINE=1` after a successful download.
+
+Auto mode uses CUDA device 0 in float16 if available, otherwise CPU in
+float32. On Kaggle set `CUDA_VISIBLE_DEVICES=0` and `LLM_DEVICE=cuda`
+before starting Python. Explicit CUDA mode fails if the GPU is unavailable.
+
+## Uncached decoding
+
+Run `python -m engine.decoding "What is the capital of France?" --limit 32`.
+The chat template wraps a user message. Greedy selection uses raw logits
+without a repetition penalty and stops at either configured EOS ID.
+
+Run `python -m bench.baseline --limit 32 > baseline.csv` for a warmup and
+20 serial prompts. Timing includes prefill and excludes tokenization. Counts
+include sampled EOS. Peak allocated CUDA bytes are blank on CPU.
+
+## Verify the custom forward pass
+
+Run `python -m bench.equivalence`. The custom implementation uses strict
+parameter assignment from the reference model, preserving tied storage.
+It computes full causal grouped-query attention, rotary positions, RMSNorm
+and the gated SiLU network. The checker compares each block input, the
+normalized output and logits using absolute and relative tolerances of
+1e-4 for float32 and 0.02 for float16. The latter remains unverified on T4.
+
+## Cache validation
+
+Run `python -m bench.cache_parity --limit 4` to compare generated IDs on
+50 fixed prompts. Raise the limit for longer runs. Each request owns a
+dynamic cache of rotated keys and unexpanded values per layer. Updating
+by concatenation copies the prefix. Memory and copy cost increase with
+context length. The decoder clears the cache on exit, including failure.
+
+## Sampling
+
+Each request creates its own `Sampler(Sampling(temperature, top_p, seed), device)`.
+Zero temperature selects the largest logit. Positive temperatures scale the
+logits before softmax. Top-p keeps the shortest descending prefix reaching
+the requested mass. Seeds reproduce draws on the same runtime and device.
+
+## Mixed-length batches
+
+`engine.batching.next_logits` accepts one unpadded token vector and cache per
+request. It right-pads inputs, applies row-specific causal masks and absolute
+positions, and projects only the final valid state. KV storage excludes
+padding. Batch assembly temporarily copies cache tensors.
+
+## Scheduler
+
+Producers submit unique request IDs to a bounded FIFO. A single consumer
+takes a snapshot before each decode step. It removes completed requests
+after the step and fills available slots on the next iteration. Waiting
+capacity and active batch size are independent.
+
+## Inference worker
+
+```python
+from engine.config import Settings
+from engine.inference import Engine
+
+engine = Engine.load(Settings.from_env())
+try:
+    request = engine.submit("Explain solar eclipses.", limit=32)
+    print(engine.tokenizer.decode(list(request.tokens())))
+finally:
+    engine.close()
+```
+
+The worker selects one token per active request per step and omits EOS
+from the output queue. Close drains accepted work before returning.
+
+## HTTP streaming
+
+Run `python -m uvicorn server.app:app --host 127.0.0.1 --port 8000` in
+one process. In another terminal use
+
+```bash
+curl -N http://127.0.0.1:8000/generate -H 'Content-Type: application/json' \
+  -d '{"prompt":"Explain gravity.","max_new_tokens":32,"temperature":0,"top_p":1,"seed":42}'
+```
+
+POST /generate takes a prompt and optional generation settings. Responses
+are server-sent events with JSON data. Concatenate text from each token
+and the terminal done event. A token includes token_id and may have empty
+text while Unicode bytes accumulate. A terminal error event replaces
+done if generation fails after the stream starts.
+
+## Limits and cancellation
+
+The service rejects prompts over 16,384 characters or 1,024 templated tokens
+with HTTP 413. Output limits range from 1 through 512 tokens. Invalid fields
+return 422. A full waiting queue returns 429. Defaults allow 64 waiting and
+8 active requests. Closing the stream removes a waiting request immediately
+or releases its active cache at the next safe iteration boundary.
+
+## Monitoring
+
+GET /health returns status ok or HTTP 503 when the worker is unavailable.
+GET /metrics returns queue_length, active_requests, completed, failed,
+cancelled and generated_tokens excluding EOS. tokens_per_second divides
+emitted tokens by process engine uptime, including idle time.
+mean_ttft_seconds averages time from submission after tokenization to the
+first emitted token, including queue time. It is null before any output.
+
+## Benchmarks
+
+Install `python -m pip install -r requirements-bench.txt`. Run
+`python -m bench.load --limit 32 --csv trials.csv` to start a temporary
+local server and measure it. Add `--url http://127.0.0.1:8000` for an
+existing server. Peak CUDA allocated bytes are available only for the
+in-process GPU run. Plot using `python -m bench.chart trials.csv plot.png "Qwen2"`.
+See [measured CPU results and profiling](results/README.md).
+
+## Comparison
+
+No CUDA runtime or vLLM was available on the Windows test machine. Kaggle
+requires authentication. The [CPU fallback](results/hf.csv) used
+`OMP_NUM_THREADS=4 python -m bench.hf_compare` with Transformers generate
+and the custom cached path. Both used float32 eager attention, the first
+four baseline prompts and a four-token cap, excluding HTTP and encoding.
+After warmup and three trials with alternating order, HF reached 5.16 tokens/s
+and custom 4.65 median. All generated IDs matched. These are serial results.
+
+For the GPU comparison, stop the custom server and use a separate Linux
+environment on the same device. Record the vLLM version and GPU driver.
+Follow the [vLLM serving reference](https://docs.vllm.ai/en/stable/cli/serve/).
+
+```bash
+CUDA_VISIBLE_DEVICES=0 vllm serve Qwen/Qwen2-0.5B-Instruct \
+  --revision c540970f9e29518b1d8f06ab8b24cba66ad77b6d \
+  --dtype float16 --generation-config vllm --max-model-len 1536 --host 127.0.0.1
+```
+
+From the project environment run `python -m bench.vllm_client --limit 32`.
+Match the custom limit and compare actual token counts before interpreting
+throughput. The client uses vLLM usage counts and first nonempty content.
+EOS accounting or byte buffering can differ. External process memory is
+unavailable to this client. Record GPU telemetry separately for both runs.
