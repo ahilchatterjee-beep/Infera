@@ -7,10 +7,10 @@ Only approved releases go to main.
 | Layer | Branch | Depends on | Status | Issue | PR | Acceptance evidence required |
 |---|---|---|---|---|---|---|
 | 01 | feature/01-project-foundation | — | COMPLETED | [#1](https://github.com/ahilchatterjee-beep/LLM/issues/1) | [#2](https://github.com/ahilchatterjee-beep/LLM/pull/2) | CPU pytest and Ruff in Actions |
-| 02 | feature/02-model-loading | 01 | IMPLEMENTED | [#3](https://github.com/ahilchatterjee-beep/LLM/issues/3) | [#4](https://github.com/ahilchatterjee-beep/LLM/pull/4) | Qwen2 weights and tokenizer load on CPU and one T4 |
-| 03 | feature/03-tokenization-and-decoding | 02 | IMPLEMENTED | [#5](https://github.com/ahilchatterjee-beep/LLM/issues/5) | [#6](https://github.com/ahilchatterjee-beep/LLM/pull/6) | EOS and length tests, 20-prompt baseline |
-| 04 | feature/04-model-architecture | 02–03 | IMPLEMENTED | [#7](https://github.com/ahilchatterjee-beep/LLM/issues/7) | [#8](https://github.com/ahilchatterjee-beep/LLM/pull/8) | HF intermediate and logits tolerance tests |
-| 05 | feature/05-kv-cache | 04 | IMPLEMENTED | [#9](https://github.com/ahilchatterjee-beep/LLM/issues/9) | [#11](https://github.com/ahilchatterjee-beep/LLM/pull/11) | Identical greedy tokens on 50 fixed prompts, cleanup |
+| 02 | feature/02-model-loading | 01 | COMPLETED | [#3](https://github.com/ahilchatterjee-beep/LLM/issues/3) | [#4](https://github.com/ahilchatterjee-beep/LLM/pull/4) | Qwen2 weights and tokenizer load on CPU and one T4 |
+| 03 | feature/03-tokenization-and-decoding | 02 | COMPLETED | [#5](https://github.com/ahilchatterjee-beep/LLM/issues/5) | [#6](https://github.com/ahilchatterjee-beep/LLM/pull/6) | EOS and length tests, 20-prompt baseline |
+| 04 | feature/04-model-architecture | 02–03 | COMPLETED | [#7](https://github.com/ahilchatterjee-beep/LLM/issues/7) | [#8](https://github.com/ahilchatterjee-beep/LLM/pull/8) | HF intermediate and logits tolerance tests |
+| 05 | feature/05-kv-cache | 04 | COMPLETED | [#9](https://github.com/ahilchatterjee-beep/LLM/issues/9) | [#11](https://github.com/ahilchatterjee-beep/LLM/pull/11) | Identical greedy tokens on 50 fixed prompts, cleanup |
 | 06 | feature/06-sampling-engine | 03 | COMPLETED | [#12](https://github.com/ahilchatterjee-beep/LLM/issues/12) | [#13](https://github.com/ahilchatterjee-beep/LLM/pull/13) | Seeded temperature and top-p per request |
 | 07 | feature/07-batching-engine | 05–06 | COMPLETED | [#14](https://github.com/ahilchatterjee-beep/LLM/issues/14) | [#15](https://github.com/ahilchatterjee-beep/LLM/pull/15) | Mixed lengths match solo greedy tokens |
 | 08 | feature/08-request-scheduler | 07 | COMPLETED | [#16](https://github.com/ahilchatterjee-beep/LLM/issues/16) | [#17](https://github.com/ahilchatterjee-beep/LLM/pull/17) | Mid-generation joins, eviction and backpressure |
@@ -18,7 +18,7 @@ Only approved releases go to main.
 | 10 | feature/10-streaming-api | 09 | COMPLETED | [#20](https://github.com/ahilchatterjee-beep/LLM/issues/20) | [#21](https://github.com/ahilchatterjee-beep/LLM/pull/21) | Live SSE tokens and errors |
 | 11 | feature/11-request-management | 08–10 | COMPLETED | [#22](https://github.com/ahilchatterjee-beep/LLM/issues/22) | [#23](https://github.com/ahilchatterjee-beep/LLM/pull/23) | Limits, disconnect and cache release |
 | 12 | feature/12-monitoring-and-metrics | 09–11 | COMPLETED | [#24](https://github.com/ahilchatterjee-beep/LLM/issues/24) | [#25](https://github.com/ahilchatterjee-beep/LLM/pull/25) | Health and metrics under load |
-| 13 | feature/13-benchmarking | 12 | IMPLEMENTED | [#26](https://github.com/ahilchatterjee-beep/LLM/issues/26) | [#27](https://github.com/ahilchatterjee-beep/LLM/pull/27) | 1/8/32 clients, three runs each, median CSV and profiling |
+| 13 | feature/13-benchmarking | 12 | COMPLETED | [#26](https://github.com/ahilchatterjee-beep/LLM/issues/26) | [#27](https://github.com/ahilchatterjee-beep/LLM/pull/27) | 1/8/32 clients, three runs each, median CSV and profiling |
 | 14 | feature/14-vllm-comparison | 13 | COMPLETED | [#28](https://github.com/ahilchatterjee-beep/LLM/issues/28) | [#29](https://github.com/ahilchatterjee-beep/LLM/pull/29) | Matched vLLM runs or documented limitation and HF fallback |
 | 15 | feature/15-testing-and-reliability | 09–14 | IMPLEMENTED | [#30](https://github.com/ahilchatterjee-beep/LLM/issues/30) | [#33](https://github.com/ahilchatterjee-beep/LLM/pull/33) | 32 simultaneous and 500 sequential requests with memory checks |
 | 16 | feature/16-docker-and-ci | 15 | COMPLETED | [#34](https://github.com/ahilchatterjee-beep/LLM/issues/34) | [#35](https://github.com/ahilchatterjee-beep/LLM/pull/35) | Docker smoke test and green CPU CI |
@@ -28,8 +28,8 @@ Only approved releases go to main.
 
 01 local CPU validation passed, 4 pytest cases and Ruff lint and format checks.
 [Actions passed](https://github.com/ahilchatterjee-beep/LLM/actions/runs/52098549008).
-GPU validation pending on one Kaggle T4 in float16.
-Kaggle sign-in required. Outstanding checks are listed below. Targets to measure include 3x throughput at
+Earlier pending entries below reflect their original validation dates.
+See the T4 results at the end. Targets include 3x throughput at
 32 users versus serial and under ten minutes from clone to running server.
 Source is Ahil's SRS dated 27 December 2026. The architectural sequence supersedes
 its calendar. Custom Qwen2 and continuous batching remain mandatory.
@@ -74,10 +74,18 @@ and 120 seconds. Three recorded HTTP requests emitted 57 tokens total.
 Notebook syntax, Ruff and 41 CPU tests passed after notebook formatting.
 Starlette test client emits an AnyIO deprecation warning.
 
+## Single T4 validation (#39)
+
+[Full results and trial CSVs](results/t4/README.md). Layers 02–05 passed FP16
+loading, 20 baseline prompts, HF equivalence and 50 cached comparisons
+after #41. Layer 13 reached 4.44× serial at 32 clients and cap 32.
+Layer 14 measured 148.88 custom vs 343.62 vLLM tokens/s at cap 8,
+with 256 tokens in every trial. Layer 15 completed 500 requests with
+constant sampled CUDA allocation and 1.14 MiB host RSS growth.
+
 ## Remaining validation
 
-- 02–05 and 13 need a signed-in Kaggle T4 session. Run the [notebook](demo/kaggle.ipynb) and retain GPU details and raw measurements. CPU measurements do not establish GPU parity or the 3x goal.
-- 14 used the SRS fallback. A live vLLM comparison remains pending on compatible hardware.
+- [#42](https://github.com/ahilchatterjee-beep/LLM/issues/42) tracks 892 vs 894 HTTP token events at cap 32 despite matching direct engine bursts.
 - 15 had no retained KV layers, but strict zero memory growth has not been shown.
 - 17 awaits final release approval. Later integrations remain on develop.
 - [Documentation issue #31](https://github.com/ahilchatterjee-beep/LLM/issues/31) and [PR #32](https://github.com/ahilchatterjee-beep/LLM/pull/32) reconciled the README histories. [PR #10](https://github.com/ahilchatterjee-beep/LLM/pull/10) was subsequently merged externally at 882cc4d through layer 14. Later releases require approval.

@@ -101,7 +101,7 @@ parameter assignment from the reference model, preserving tied storage.
 It computes full causal grouped-query attention, rotary positions, RMSNorm
 and the gated SiLU network. The checker compares each block input, the
 normalized output and logits using absolute and relative tolerances of
-1e-4 for float32 and 0.02 for float16. The latter remains unverified on T4.
+1e-4 for float32 and 0.02 for float16. Both checks passed on the tested T4 prompt in float16.
 
 ## Cache validation
 
@@ -211,8 +211,12 @@ See [measured CPU results and profiling](results/README.md).
 
 ## Comparison
 
-No CUDA runtime or vLLM was available on the Windows test machine. Kaggle
-requires authentication. The [CPU fallback](results/hf.csv) used
+On [one Kaggle T4](results/t4/README.md), the server scaled from 32.19 to
+148.88 tokens/s with 32 clients at an eight-token cap. vLLM reached 343.62
+tokens/s on the same workload. All trials reported 256 tokens. See the
+report for longer runs, counting differences and a remaining discrepancy.
+
+The Windows [CPU fallback](results/hf.csv) used
 `OMP_NUM_THREADS=4 python -m bench.hf_compare` with Transformers generate
 and the custom cached path. Both used float32 eager attention, the first
 four baseline prompts and a four-token cap, excluding HTTP and encoding.
@@ -226,7 +230,8 @@ Follow the [vLLM serving reference](https://docs.vllm.ai/en/stable/cli/serve/).
 ```bash
 CUDA_VISIBLE_DEVICES=0 vllm serve Qwen/Qwen2-0.5B-Instruct \
   --revision c540970f9e29518b1d8f06ab8b24cba66ad77b6d \
-  --dtype float16 --generation-config vllm --max-model-len 1536 --host 127.0.0.1
+  --dtype float16 --generation-config vllm --max-model-len 1536 --host 127.0.0.1 \
+  --max-num-seqs 8 --no-enable-prefix-caching --gpu-memory-utilization 0.8 --disable-log-requests
 ```
 
 From the project environment run `python -m bench.vllm_client --limit 32`.
@@ -256,21 +261,23 @@ image using a randomly initialized tiny Qwen2. The image runs as UID 10001.
 
 ## Kaggle on one T4
 
-Import [the notebook](demo/kaggle.ipynb) into a fresh Kaggle session with
+For private repos run `python -m bench.package_kaggle` from the committed
+checkout and import `qwen-private.ipynb` privately. For public repos import
+[the notebook](demo/kaggle.ipynb) directly. Start a fresh Kaggle session with
 Internet and T4 access enabled. Use an account authorized for GPU notebooks.
 If two T4s are attached, the notebook exposes only device 0 to the server.
 It checks device visibility, uses float16, runs reference comparisons and
-starts a temporary loopback server for the benchmark. Save the CSVs and
-chart from the working directory with the tested commit and environment.
-Stop the session after collecting results. The notebook was syntax checked
-locally. A signed-in GPU run is pending.
+benchmarks both loopback servers sequentially. Save the CSVs from the working
+directory and t4-runs with the tested commit and environment.
+Stop the session after collecting results.
 
 ## Release status and limitations
 
 The CPU test suite, real-model checks and container smoke test are recorded
 in [the tracker](PROJECT_PROGRESS.md). The CPU load test reached 1.19x serial
-throughput at 32 clients with a two-token cap. The 3x target, zero memory
-growth, full single-T4 run and live vLLM comparison remain unverified.
+throughput at 32 clients with a two-token cap. T4 throughput exceeded 3x.
+Host RSS grew by 1.14 MiB over 500 calls. Two 32-client HTTP trials
+emitted 892 tokens versus 894 in the third at a 32-token cap.
 Full attention uses quadratic prompt memory. Long mixed batches can delay
 ongoing requests during prefill. The service supports one worker and a
 single user prompt per call. Paged caching and a chat-compatible endpoint
