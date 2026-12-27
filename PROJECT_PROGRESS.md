@@ -1,14 +1,14 @@
 # Mini LLM inference server
 
-Overall status **IN PROGRESS**. Current layer 02. Completed layer 01.
+Overall status **IN PROGRESS**. Current layer 03. Completed layer 01.
 Integration follows the rows in order. Each branch starts from validated develop.
 Only approved releases go to main.
 
 | Layer | Branch | Depends on | Status | Issue | PR | Acceptance evidence required |
 |---|---|---|---|---|---|---|
 | 01 | feature/01-project-foundation | — | COMPLETED | [#1](https://github.com/ahilchatterjee-beep/LLM/issues/1) | [#2](https://github.com/ahilchatterjee-beep/LLM/pull/2) | CPU pytest and Ruff in Actions |
-| 02 | feature/02-model-loading | 01 | TESTING | [#3](https://github.com/ahilchatterjee-beep/LLM/issues/3) | [#4](https://github.com/ahilchatterjee-beep/LLM/pull/4) | Qwen2 weights and tokenizer load on CPU and one T4 |
-| 03 | feature/03-tokenization-and-decoding | 02 | NOT STARTED | — | — | EOS and length tests, 20-prompt baseline |
+| 02 | feature/02-model-loading | 01 | IMPLEMENTED | [#3](https://github.com/ahilchatterjee-beep/LLM/issues/3) | [#4](https://github.com/ahilchatterjee-beep/LLM/pull/4) | Qwen2 weights and tokenizer load on CPU and one T4 |
+| 03 | feature/03-tokenization-and-decoding | 02 | REVIEW | [#5](https://github.com/ahilchatterjee-beep/LLM/issues/5) | — | EOS and length tests, 20-prompt baseline |
 | 04 | feature/04-model-architecture | 02–03 | NOT STARTED | — | — | HF intermediate and logits tolerance tests |
 | 05 | feature/05-kv-cache | 04 | NOT STARTED | — | — | Identical greedy tokens on 50 fixed prompts, cleanup |
 | 06 | feature/06-sampling-engine | 03 | NOT STARTED | — | — | Seeded temperature and top-p per request |
@@ -34,3 +34,6 @@ No known bugs or blockers recorded. Targets to measure include 3x throughput at
 Source is Ahil's SRS dated 27 December 2026. The architectural sequence supersedes
 its calendar. Custom Qwen2 and continuous batching remain mandatory.
 02 local CPU suite passed all 6 cases, Ruff checks and pip check passed. Official CPU float32 smoke passed online and offline. Initial offline tokenizer lookup failed and was fixed by using the local snapshot path.
+
+02 CPU CI passed in PR #4. T4 remains pending.
+03 passed 8 CPU tests and Ruff. Eight greedy IDs including EOS matched HF on the France capital question. All 20 prompts ran at a two-token smoke limit on CPU. Full T4 baseline pending.

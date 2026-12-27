@@ -1,0 +1,38 @@
+from types import SimpleNamespace
+from unittest.mock import MagicMock
+
+import pytest
+import torch
+
+from engine.decoding import encode, generate, greedy
+
+
+def fake_model():
+    model = MagicMock(device=torch.device("cpu"))
+    model.config.max_position_embeddings = 8
+    model.generation_config.eos_token_id = [2, 3]
+    model.side_effect = [
+        SimpleNamespace(logits=torch.tensor([[[0.0, 1.0, 0.0, 0.0]]])),
+        SimpleNamespace(logits=torch.tensor([[[0.0, 0.0, 0.0, 2.0]]])),
+    ]
+    return model
+
+
+def test_stop_and_decode():
+    model = fake_model()
+    tokenizer = MagicMock()
+    tokenizer.apply_chat_template.return_value = torch.tensor([[0]])
+    tokenizer.decode.return_value = "yes"
+    assert generate(model, tokenizer, "Test", 5) == "yes"
+    tokenizer.decode.assert_called_once_with([1, 3], skip_special_tokens=True)
+    assert model.call_args.kwargs["input_ids"].tolist() == [[0, 1]]
+    assert model.call_args.kwargs["use_cache"] is False
+
+
+def test_cap():
+    assert greedy(fake_model(), torch.tensor([[0]]), 1) == [1]
+    with pytest.raises(ValueError):
+        encode(None, " ")
+    for limit in (-1, 0, 8):
+        with pytest.raises(ValueError):
+            greedy(fake_model(), torch.tensor([[0]]), limit)
