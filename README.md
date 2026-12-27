@@ -59,3 +59,10 @@ Run `python -m bench.cache_parity --limit 4` to compare generated IDs on
 dynamic cache of rotated keys and unexpanded values per layer. Updating
 by concatenation copies the prefix. Memory and copy cost increase with
 context length. The decoder clears the cache on exit, including failure.
+
+## Sampling
+
+Each request creates its own `Sampler(Sampling(temperature, top_p, seed), device)`.
+Zero temperature selects the largest logit. Positive temperatures scale the
+logits before softmax. Top-p keeps the shortest descending prefix reaching
+the requested mass. Seeds reproduce draws on the same runtime and device.
