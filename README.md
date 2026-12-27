@@ -51,3 +51,11 @@ It computes full causal grouped-query attention, rotary positions, RMSNorm
 and the gated SiLU network. The checker compares each block input, the
 normalized output and logits using absolute and relative tolerances of
 1e-4 for float32 and 0.02 for float16. The latter remains unverified on T4.
+
+## Cache validation
+
+Run `python -m bench.cache_parity --limit 4` to compare generated IDs on
+50 fixed prompts. Raise the limit for longer runs. Each request owns a
+dynamic cache of rotated keys and unexpanded values per layer. Updating
+by concatenation copies the prefix. Memory and copy cost increase with
+context length. The decoder clears the cache on exit, including failure.

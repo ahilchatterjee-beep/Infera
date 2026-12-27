@@ -49,7 +49,7 @@ class Attention(nn.Module):
         self.v_proj = nn.Linear(width, kv_width)
         self.o_proj = nn.Linear(width, width, bias=False)
 
-    def forward(self, x, angles, mask):
+    def forward(self, x, angles, mask, cache, index):
         batch, length, width = x.shape
 
         def heads(proj):
@@ -58,6 +58,8 @@ class Attention(nn.Module):
         q = rotate(heads(self.q_proj), angles)
         k = rotate(heads(self.k_proj), angles)
         v = heads(self.v_proj)
+        if cache is not None:
+            k, v = cache.append(index, k, v)
         k = k.repeat_interleave(self.groups, dim=1)
         v = v.repeat_interleave(self.groups, dim=1)
         scores = (q @ k.transpose(-2, -1)) * self.dim**-0.5
@@ -87,8 +89,8 @@ class DecoderLayer(nn.Module):
         self.post_attention_layernorm = RMSNorm(cfg)
         self.mlp = MLP(cfg)
 
-    def forward(self, x, angles, mask):
-        x = x + self.self_attn(self.input_layernorm(x), angles, mask)
+    def forward(self, x, angles, mask, cache, index):
+        x = x + self.self_attn(self.input_layernorm(x), angles, mask, cache, index)
         return x + self.mlp(self.post_attention_layernorm(x))
 
 
@@ -129,20 +131,26 @@ class Qwen2(nn.Module):
         return self.lm_head.weight.device
 
     @torch.inference_mode()
-    def forward(self, input_ids, *, use_cache=False, output_hidden_states=False):
-        if use_cache:
-            raise ValueError("Only uncached execution is supported")
+    def forward(
+        self, input_ids, *, use_cache=False, output_hidden_states=False, cache=None
+    ):
+        if use_cache != (cache is not None):
+            raise ValueError("Pass both use_cache=True and a request cache")
         x = self.model.embed_tokens(input_ids)
         length = x.size(1)
-        positions = torch.arange(length, device=x.device)[None, :]
+        start = cache.length if use_cache else 0
+        if start + length > self.config.max_position_embeddings:
+            raise ValueError("Context window exceeded")
+        keys = torch.arange(start + length, device=x.device)
+        positions = keys[None, start:]
         dim = self.config.hidden_size // self.config.num_attention_heads
         angles = rotary_angles(positions, dim, self.config.rope_theta, x.dtype)
-        mask = positions.T >= positions
+        mask = positions.T >= keys
         states = []
-        for layer in self.model.layers:
+        for index, layer in enumerate(self.model.layers):
             if output_hidden_states:
                 states.append(x)
-            x = layer(x, angles, mask)
+            x = layer(x, angles, mask, cache, index)
         x = self.model.norm(x)
         if output_hidden_states:
             states.append(x)
