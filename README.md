@@ -20,3 +20,15 @@ python -m pytest -q
 Set `LLM_DEVICE` to auto (default), cpu or cuda. Set `LLM_LOG_LEVEL` to DEBUG,
 INFO (default), WARNING, ERROR or CRITICAL. Entry points read the environment
 through `engine.config.Settings.from_env()`. CPU checks require no GPU or weights.
+
+## Validate the reference model
+
+Run `python -m engine.loading` to download the pinned Qwen2-0.5B-Instruct
+tokenizer and safetensors from Hugging Face. The command runs a short forward
+pass, checks output dimensions and finite values, logs the device and exits.
+The first run requires internet access and roughly 1 GB of cache space.
+For subsequent offline runs set `HF_HUB_OFFLINE=1` after a successful download.
+
+Auto mode uses CUDA device 0 in float16 if available, otherwise CPU in
+float32. On Kaggle set `CUDA_VISIBLE_DEVICES=0` and `LLM_DEVICE=cuda`
+before starting Python. Explicit CUDA mode fails if the GPU is unavailable.
