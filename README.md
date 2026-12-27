@@ -80,6 +80,9 @@ For subsequent offline runs set `HF_HUB_OFFLINE=1` after a successful download.
 Auto mode uses CUDA device 0 in float16 if available, otherwise CPU in
 float32. On Kaggle set `CUDA_VISIBLE_DEVICES=0` and `LLM_DEVICE=cuda`
 before starting Python. Explicit CUDA mode fails if the GPU is unavailable.
+Loading on CUDA disables PyTorch's reduced-precision FP16 matrix reductions
+for that process. Weights remain float16. This prevents a greedy token
+divergence observed in the T4 cache test at prompt 11, token 32.
 
 ## Uncached decoding
 
