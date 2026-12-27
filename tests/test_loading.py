@@ -20,6 +20,7 @@ def test_device(monkeypatch):
 
 
 def test_reference(monkeypatch):
+    monkeypatch.setattr(loading.constants, "HF_HUB_OFFLINE", False)
     model = Qwen2ForCausalLM(
         Qwen2Config(
             vocab_size=32,

@@ -3,6 +3,7 @@
 import logging
 
 import torch
+from huggingface_hub import constants, snapshot_download
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
 from engine.config import Settings
@@ -35,10 +36,14 @@ def validate(model, tokenizer):
 
 def load_reference(settings: Settings):
     device, dtype = runtime(settings)
-    tokenizer = AutoTokenizer.from_pretrained(MODEL, revision=REVISION)
+    source = MODEL
+    if constants.HF_HUB_OFFLINE:
+        # A local path prevents tokenizer metadata lookups in offline mode.
+        source = snapshot_download(MODEL, revision=REVISION, local_files_only=True)
+    tokenizer = AutoTokenizer.from_pretrained(source, revision=REVISION)
     model = (
         AutoModelForCausalLM.from_pretrained(
-            MODEL,
+            source,
             revision=REVISION,
             dtype=dtype,
             use_safetensors=True,

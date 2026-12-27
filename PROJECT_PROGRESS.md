@@ -7,7 +7,7 @@ Only approved releases go to main.
 | Layer | Branch | Depends on | Status | Issue | PR | Acceptance evidence required |
 |---|---|---|---|---|---|---|
 | 01 | feature/01-project-foundation | — | COMPLETED | [#1](https://github.com/ahilchatterjee-beep/LLM/issues/1) | [#2](https://github.com/ahilchatterjee-beep/LLM/pull/2) | CPU pytest and Ruff in Actions |
-| 02 | feature/02-model-loading | 01 | TESTING | [#3](https://github.com/ahilchatterjee-beep/LLM/issues/3) | — | Qwen2 weights and tokenizer load on CPU and one T4 |
+| 02 | feature/02-model-loading | 01 | TESTING | [#3](https://github.com/ahilchatterjee-beep/LLM/issues/3) | [#4](https://github.com/ahilchatterjee-beep/LLM/pull/4) | Qwen2 weights and tokenizer load on CPU and one T4 |
 | 03 | feature/03-tokenization-and-decoding | 02 | NOT STARTED | — | — | EOS and length tests, 20-prompt baseline |
 | 04 | feature/04-model-architecture | 02–03 | NOT STARTED | — | — | HF intermediate and logits tolerance tests |
 | 05 | feature/05-kv-cache | 04 | NOT STARTED | — | — | Identical greedy tokens on 50 fixed prompts, cleanup |
@@ -33,4 +33,4 @@ No known bugs or blockers recorded. Targets to measure include 3x throughput at
 32 users versus serial and under ten minutes from clone to running server.
 Source is Ahil's SRS dated 27 December 2026. The architectural sequence supersedes
 its calendar. Custom Qwen2 and continuous batching remain mandatory.
-02 local CPU suite passed all 6 cases, Ruff checks and pip check passed. Official checkpoint smoke test pending.
+02 local CPU suite passed all 6 cases, Ruff checks and pip check passed. Official CPU float32 smoke passed online and offline. Initial offline tokenizer lookup failed and was fixed by using the local snapshot path.
