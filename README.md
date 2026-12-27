@@ -1,17 +1,56 @@
 # Mini LLM Inference Server
 
-A Qwen2-0.5B-Instruct server under development. See [progress](PROJECT_PROGRESS.md)
-for validated capabilities. The engine lives in `engine/`, the HTTP interface
-in `server/`, load tests in `bench/` and CPU checks in `tests/`.
+Serve Qwen2-0.5B-Instruct on CPU or one CUDA device. A PyTorch worker
+groups active requests at each token boundary and streams results over HTTP.
+Transformers supplies the tokenizer, weights and reference implementation.
+The server runs its own forward pass, attention cache, sampler and scheduler.
 
-**[Browse the code on develop](https://github.com/ahilchatterjee-beep/LLM/tree/develop)** · [Setup instructions](https://github.com/ahilchatterjee-beep/LLM/blob/develop/README.md) · [Progress and test results](https://github.com/ahilchatterjee-beep/LLM/blob/develop/PROJECT_PROGRESS.md)
+**[Two-minute demo](demo/inference.mp4)** · [CPU measurements](results/README.md) · [Validation tracker](PROJECT_PROGRESS.md) · [API](#http-streaming) · [Docker](#docker-on-cpu)
+
+The demo replays [recorded SSE events](demo/trace.json) at half speed.
+The third answer contradicts itself. Token parity verifies inference behavior,
+and factual accuracy requires independent review.
+
+## Quick start
 
 Development is underway. The `main` branch is reserved for approved releases. To try the latest integrated code, clone `develop`.
 
 ```bash
 git clone --branch develop https://github.com/ahilchatterjee-beep/LLM.git
 cd LLM
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m uvicorn server.app:app --host 127.0.0.1 --port 8000
 ```
+
+Use Python 3.12. In PowerShell replace the activation line with
+`.\.venv\Scripts\Activate.ps1`. The first launch downloads the model.
+Check [health](http://127.0.0.1:8000/health) and open
+[interactive API docs](http://127.0.0.1:8000/docs) after startup.
+Keep the service on loopback. It has no authentication or TLS.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    A[POST /generate] --> B[Validate and tokenize]
+    B --> C[Bounded FIFO]
+    C --> D[Scheduler]
+    D --> E[Pad rows and compute positions]
+    E --> F[Custom Qwen2 decoder]
+    F <--> G[Per-request KV cache]
+    F --> H[Sample one token per request]
+    H --> I[SSE output queues]
+    H -->|unfinished| D
+    H -->|EOS or limit| J[Release cache and slot]
+    I -->|disconnect| J
+    D --> K[Health and metrics]
+```
+
+Only the worker mutates active KV tensors. CPU tests use small random
+Qwen2 configurations without weights. The real checkpoint checks below
+require a download or a populated cache.
 
 ## Development
 
@@ -41,6 +80,9 @@ For subsequent offline runs set `HF_HUB_OFFLINE=1` after a successful download.
 Auto mode uses CUDA device 0 in float16 if available, otherwise CPU in
 float32. On Kaggle set `CUDA_VISIBLE_DEVICES=0` and `LLM_DEVICE=cuda`
 before starting Python. Explicit CUDA mode fails if the GPU is unavailable.
+Loading on CUDA disables PyTorch's reduced-precision FP16 matrix reductions
+for that process. Weights remain float16. This prevents a greedy token
+divergence observed in the T4 cache test at prompt 11, token 32.
 
 ## Uncached decoding
 
@@ -59,7 +101,7 @@ parameter assignment from the reference model, preserving tied storage.
 It computes full causal grouped-query attention, rotary positions, RMSNorm
 and the gated SiLU network. The checker compares each block input, the
 normalized output and logits using absolute and relative tolerances of
-1e-4 for float32 and 0.02 for float16. The latter remains unverified on T4.
+1e-4 for float32 and 0.02 for float16. Both checks passed on the tested T4 prompt in float16.
 
 ## Cache validation
 
@@ -123,6 +165,24 @@ and the terminal done event. A token includes token_id and may have empty
 text while Unicode bytes accumulate. A terminal error event replaces
 done if generation fails after the stream starts.
 
+| JSON field | Accepted values | Default |
+|---|---|---|
+| prompt | Nonblank string within the input limits | Required |
+| max_new_tokens | Integer from 1 to 512 | 32 |
+| temperature | Finite number at least zero | 0 |
+| top_p | Number greater than zero and at most one | 1 |
+| seed | Integer from zero through 2^63 − 1, or null | null |
+
+For example, the first token in the recorded France response was
+
+```text
+event: token
+data: {"token_id": 785, "text": "The"}
+```
+
+Each event ends with a blank line. The terminal event carries any
+remaining text. Close the HTTP connection to stop future generation.
+
 ## Limits and cancellation
 
 The service rejects prompts over 16,384 characters or 1,024 templated tokens
@@ -151,8 +211,12 @@ See [measured CPU results and profiling](results/README.md).
 
 ## Comparison
 
-No CUDA runtime or vLLM was available on the Windows test machine. Kaggle
-requires authentication. The [CPU fallback](results/hf.csv) used
+On [one Kaggle T4](results/t4/README.md), the server scaled from 32.19 to
+148.88 tokens/s with 32 clients at an eight-token cap. vLLM reached 343.62
+tokens/s on the same workload. All trials reported 256 tokens. See the
+report for longer runs, counting differences and a remaining discrepancy.
+
+The Windows [CPU fallback](results/hf.csv) used
 `OMP_NUM_THREADS=4 python -m bench.hf_compare` with Transformers generate
 and the custom cached path. Both used float32 eager attention, the first
 four baseline prompts and a four-token cap, excluding HTTP and encoding.
@@ -166,7 +230,8 @@ Follow the [vLLM serving reference](https://docs.vllm.ai/en/stable/cli/serve/).
 ```bash
 CUDA_VISIBLE_DEVICES=0 vllm serve Qwen/Qwen2-0.5B-Instruct \
   --revision c540970f9e29518b1d8f06ab8b24cba66ad77b6d \
-  --dtype float16 --generation-config vllm --max-model-len 1536 --host 127.0.0.1
+  --dtype float16 --generation-config vllm --max-model-len 1536 --host 127.0.0.1 \
+  --max-num-seqs 8 --no-enable-prefix-caching --gpu-memory-utilization 0.8 --disable-log-requests
 ```
 
 From the project environment run `python -m bench.vllm_client --limit 32`.
@@ -174,3 +239,46 @@ Match the custom limit and compare actual token counts before interpreting
 throughput. The client uses vLLM usage counts and first nonempty content.
 EOS accounting or byte buffering can differ. External process memory is
 unavailable to this client. Record GPU telemetry separately for both runs.
+
+## Reliability
+
+With development dependencies installed, run
+`python -m bench.reliability > reliability.csv` for 500 sequential
+in-process API calls. The script checks completion and cache release,
+samples resident memory and records CUDA allocations when available.
+Review [the memory findings](results/README.md#reliability) separately.
+
+## Docker on CPU
+
+```bash
+docker build -t mini-llm .
+docker run --rm -p 127.0.0.1:8000:8000 -v qwen-cache:/home/inference/cache mini-llm
+```
+
+First startup downloads the pinned weights. The named volume preserves
+the cache. CI runs an isolated loopback health and SSE check inside the
+image using a randomly initialized tiny Qwen2. The image runs as UID 10001.
+
+## Kaggle on one T4
+
+For private repos run `python -m bench.package_kaggle` from the committed
+checkout and import `qwen-private.ipynb` privately. For public repos import
+[the notebook](demo/kaggle.ipynb) directly. Start a fresh Kaggle session with
+Internet and T4 access enabled. Use an account authorized for GPU notebooks.
+If two T4s are attached, the notebook exposes only device 0 to the server.
+It checks device visibility, uses float16, runs reference comparisons and
+benchmarks both loopback servers sequentially. Save the CSVs from the working
+directory and t4-runs with the tested commit and environment.
+Stop the session after collecting results.
+
+## Release status and limitations
+
+The CPU test suite, real-model checks and container smoke test are recorded
+in [the tracker](PROJECT_PROGRESS.md). The CPU load test reached 1.19x serial
+throughput at 32 clients with a two-token cap. T4 throughput exceeded 3x.
+Host RSS grew by 1.14 MiB over 500 calls. Two 32-client HTTP trials
+emitted 892 tokens versus 894 in the third at a 32-token cap.
+Full attention uses quadratic prompt memory. Long mixed batches can delay
+ongoing requests during prefill. The service supports one worker and a
+single user prompt per call. Paged caching and a chat-compatible endpoint
+are outside the current implementation.

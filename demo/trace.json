@@ -1,0 +1,449 @@
+{
+  "health": {
+    "status": "ok"
+  },
+  "runs": [
+    [
+      "What is the capital of France?",
+      [
+        [
+          0.416,
+          {
+            "token_id": 785,
+            "text": "The"
+          }
+        ],
+        [
+          0.575,
+          {
+            "token_id": 6722,
+            "text": " capital"
+          }
+        ],
+        [
+          0.736,
+          {
+            "token_id": 315,
+            "text": " of"
+          }
+        ],
+        [
+          0.896,
+          {
+            "token_id": 9625,
+            "text": " France"
+          }
+        ],
+        [
+          1.053,
+          {
+            "token_id": 374,
+            "text": " is"
+          }
+        ],
+        [
+          1.226,
+          {
+            "token_id": 12095,
+            "text": " Paris"
+          }
+        ],
+        [
+          1.385,
+          {
+            "token_id": 13,
+            "text": "."
+          }
+        ],
+        [
+          1.546,
+          {
+            "text": ""
+          }
+        ]
+      ]
+    ],
+    [
+      "List three planets.",
+      [
+        [
+          0.34,
+          {
+            "token_id": 39814,
+            "text": "Sure"
+          }
+        ],
+        [
+          0.497,
+          {
+            "token_id": 11,
+            "text": ","
+          }
+        ],
+        [
+          0.654,
+          {
+            "token_id": 1588,
+            "text": " here"
+          }
+        ],
+        [
+          0.815,
+          {
+            "token_id": 525,
+            "text": " are"
+          }
+        ],
+        [
+          0.976,
+          {
+            "token_id": 2326,
+            "text": " three"
+          }
+        ],
+        [
+          1.136,
+          {
+            "token_id": 32875,
+            "text": " planets"
+          }
+        ],
+        [
+          1.301,
+          {
+            "token_id": 1447,
+            "text": ":\n\n"
+          }
+        ],
+        [
+          1.462,
+          {
+            "token_id": 16,
+            "text": "1"
+          }
+        ],
+        [
+          1.619,
+          {
+            "token_id": 13,
+            "text": "."
+          }
+        ],
+        [
+          1.786,
+          {
+            "token_id": 43562,
+            "text": " Mercury"
+          }
+        ],
+        [
+          1.949,
+          {
+            "token_id": 198,
+            "text": "\n"
+          }
+        ],
+        [
+          2.109,
+          {
+            "token_id": 17,
+            "text": "2"
+          }
+        ],
+        [
+          2.259,
+          {
+            "token_id": 13,
+            "text": "."
+          }
+        ],
+        [
+          2.425,
+          {
+            "token_id": 48976,
+            "text": " Venus"
+          }
+        ],
+        [
+          2.576,
+          {
+            "token_id": 198,
+            "text": "\n"
+          }
+        ],
+        [
+          2.732,
+          {
+            "token_id": 18,
+            "text": "3"
+          }
+        ],
+        [
+          2.89,
+          {
+            "token_id": 13,
+            "text": "."
+          }
+        ],
+        [
+          3.049,
+          {
+            "token_id": 21048,
+            "text": " Mars"
+          }
+        ],
+        [
+          3.21,
+          {
+            "text": ""
+          }
+        ]
+      ]
+    ],
+    [
+      "What is the largest ocean on Earth?",
+      [
+        [
+          0.368,
+          {
+            "token_id": 785,
+            "text": "The"
+          }
+        ],
+        [
+          0.524,
+          {
+            "token_id": 7772,
+            "text": " largest"
+          }
+        ],
+        [
+          0.679,
+          {
+            "token_id": 17951,
+            "text": " ocean"
+          }
+        ],
+        [
+          0.836,
+          {
+            "token_id": 389,
+            "text": " on"
+          }
+        ],
+        [
+          1.003,
+          {
+            "token_id": 9237,
+            "text": " Earth"
+          }
+        ],
+        [
+          1.165,
+          {
+            "token_id": 374,
+            "text": " is"
+          }
+        ],
+        [
+          1.323,
+          {
+            "token_id": 279,
+            "text": " the"
+          }
+        ],
+        [
+          1.475,
+          {
+            "token_id": 16462,
+            "text": " Pacific"
+          }
+        ],
+        [
+          1.638,
+          {
+            "token_id": 21575,
+            "text": " Ocean"
+          }
+        ],
+        [
+          1.792,
+          {
+            "token_id": 13,
+            "text": "."
+          }
+        ],
+        [
+          1.949,
+          {
+            "token_id": 1084,
+            "text": " It"
+          }
+        ],
+        [
+          2.102,
+          {
+            "token_id": 374,
+            "text": " is"
+          }
+        ],
+        [
+          2.272,
+          {
+            "token_id": 7407,
+            "text": " located"
+          }
+        ],
+        [
+          2.441,
+          {
+            "token_id": 304,
+            "text": " in"
+          }
+        ],
+        [
+          2.605,
+          {
+            "token_id": 279,
+            "text": " the"
+          }
+        ],
+        [
+          2.777,
+          {
+            "token_id": 18494,
+            "text": " western"
+          }
+        ],
+        [
+          2.953,
+          {
+            "token_id": 16462,
+            "text": " Pacific"
+          }
+        ],
+        [
+          3.128,
+          {
+            "token_id": 21575,
+            "text": " Ocean"
+          }
+        ],
+        [
+          3.303,
+          {
+            "token_id": 323,
+            "text": " and"
+          }
+        ],
+        [
+          3.471,
+          {
+            "token_id": 374,
+            "text": " is"
+          }
+        ],
+        [
+          3.654,
+          {
+            "token_id": 279,
+            "text": " the"
+          }
+        ],
+        [
+          3.824,
+          {
+            "token_id": 2086,
+            "text": " second"
+          }
+        ],
+        [
+          3.999,
+          {
+            "token_id": 66967,
+            "text": "-largest"
+          }
+        ],
+        [
+          4.171,
+          {
+            "token_id": 17951,
+            "text": " ocean"
+          }
+        ],
+        [
+          4.348,
+          {
+            "token_id": 304,
+            "text": " in"
+          }
+        ],
+        [
+          4.524,
+          {
+            "token_id": 3793,
+            "text": " terms"
+          }
+        ],
+        [
+          4.686,
+          {
+            "token_id": 315,
+            "text": " of"
+          }
+        ],
+        [
+          4.853,
+          {
+            "token_id": 7329,
+            "text": " surface"
+          }
+        ],
+        [
+          5.028,
+          {
+            "token_id": 3082,
+            "text": " area"
+          }
+        ],
+        [
+          5.201,
+          {
+            "token_id": 13,
+            "text": "."
+          }
+        ],
+        [
+          5.373,
+          {
+            "token_id": 1084,
+            "text": " It"
+          }
+        ],
+        [
+          5.539,
+          {
+            "token_id": 374,
+            "text": " is"
+          }
+        ],
+        [
+          5.539,
+          {
+            "text": ""
+          }
+        ]
+      ]
+    ]
+  ],
+  "metrics": {
+    "completed": 3,
+    "failed": 0,
+    "cancelled": 0,
+    "generated_tokens": 57,
+    "tokens_per_second": 5.436856161772007,
+    "mean_ttft_seconds": 0.3386666666677532,
+    "queue_length": 0,
+    "active_requests": 0
+  }
+}

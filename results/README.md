@@ -31,3 +31,16 @@ from 1612 to 873 ms, while decode rose from 304 to 313 ms. Token IDs were
 unchanged. Try OMP_NUM_THREADS=8 on this CPU for prompt-heavy work.
 The chart retains the original four-thread measurements. T4 speed and peak
 allocation remain unmeasured.
+
+## Reliability
+
+[Memory samples](reliability.csv) cover 500 consecutive one-token responses
+on the official CPU model after ten warmup requests. The in-process FastAPI
+test client sent the same prompt each time. All streams completed. At every
+50-request checkpoint the queue, active set and live KV layer counts were
+zero after garbage collection. Process RSS rose from 2,334,203,904 to
+2,338,963,456 bytes. Most of the 4.54 MiB increase occurred in the first
+100 requests. The last 250 added 96 KiB. RSS includes runtime allocations
+and cannot alone identify a leak. Strict zero growth remains unverified.
+The CPU CI suite also runs 500 requests on a small random model, plus
+32 concurrent four-token requests.
