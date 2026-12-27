@@ -1,8 +1,17 @@
-# Mini LLM inference server
+# Mini LLM Inference Server
 
 A Qwen2-0.5B-Instruct server under development. See [progress](PROJECT_PROGRESS.md)
 for validated capabilities. The engine lives in `engine/`, the HTTP interface
 in `server/`, load tests in `bench/` and CPU checks in `tests/`.
+
+**[Browse the code on develop](https://github.com/ahilchatterjee-beep/LLM/tree/develop)** · [Setup instructions](https://github.com/ahilchatterjee-beep/LLM/blob/develop/README.md) · [Progress and test results](https://github.com/ahilchatterjee-beep/LLM/blob/develop/PROJECT_PROGRESS.md)
+
+Development is underway. The `main` branch is reserved for approved releases. To try the latest integrated code, clone `develop`.
+
+```bash
+git clone --branch develop https://github.com/ahilchatterjee-beep/LLM.git
+cd LLM
+```
 
 ## Development
 
