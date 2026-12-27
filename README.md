@@ -97,3 +97,19 @@ finally:
 
 The worker selects one token per active request per step and omits EOS
 from the output queue. Close drains accepted work before returning.
+
+## HTTP streaming
+
+Run `python -m uvicorn server.app:app --host 127.0.0.1 --port 8000` in
+one process. In another terminal use
+
+```bash
+curl -N http://127.0.0.1:8000/generate -H 'Content-Type: application/json' \
+  -d '{"prompt":"Explain gravity.","max_new_tokens":32,"temperature":0,"top_p":1,"seed":42}'
+```
+
+POST /generate takes a prompt and optional generation settings. Responses
+are server-sent events with JSON data. Concatenate text from each token
+and the terminal done event. A token includes token_id and may have empty
+text while Unicode bytes accumulate. A terminal error event replaces
+done if generation fails after the stream starts.

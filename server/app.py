@@ -1,0 +1,94 @@
+"""Run with python -m uvicorn server.app:app."""
+
+import asyncio
+import json
+from contextlib import asynccontextmanager
+from queue import Empty, Full
+
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, ConfigDict, Field
+
+from engine.config import Settings
+from engine.inference import Engine
+from engine.sampling import Sampling
+
+
+class Generate(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False, strict=True)
+    prompt: str = Field(min_length=1)
+    max_new_tokens: int = Field(default=32, ge=1)
+    temperature: float = Field(default=0, ge=0)
+    top_p: float = Field(default=1, gt=0, le=1)
+    seed: int | None = Field(default=None, ge=0, lt=2**63)
+
+
+def event(name, **payload):
+    return f"event: {name}\ndata: {json.dumps(payload)}\n\n"
+
+
+async def stream(engine, req):
+    pending = []
+    try:
+        while True:
+            try:
+                item = await asyncio.to_thread(req.output.get, True, 0.1)
+            except Empty:
+                continue
+            if isinstance(item, Exception):
+                raise item
+            if item is None:
+                tail = engine.tokenizer.decode(
+                    pending, clean_up_tokenization_spaces=False
+                )
+                yield event("done", text=tail)
+                return
+            pending.append(item)
+            text = engine.tokenizer.decode(pending, clean_up_tokenization_spaces=False)
+            if text.endswith("\ufffd"):
+                text = ""
+            else:
+                pending.clear()
+            yield event("token", token_id=item, text=text)
+    except Exception:
+        yield event("error", message="Generation failed")
+
+
+def create_app(factory=None):
+    @asynccontextmanager
+    async def lifespan(app):
+        settings = Settings.from_env()
+        settings.configure_logging()
+        engine = factory() if factory else Engine.load(settings)
+        app.state.engine = engine
+        try:
+            yield
+        finally:
+            await asyncio.to_thread(engine.close)
+
+    api = FastAPI(lifespan=lifespan)
+
+    @api.post("/generate", response_class=StreamingResponse)
+    async def generate(body: Generate):
+        engine = api.state.engine
+        try:
+            req = await asyncio.to_thread(
+                engine.submit,
+                body.prompt,
+                body.max_new_tokens,
+                Sampling(body.temperature, body.top_p, body.seed),
+            )
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except Full as exc:
+            raise HTTPException(429, "Request queue full") from exc
+        return StreamingResponse(
+            stream(engine, req),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
+    return api
+
+
+app = create_app()

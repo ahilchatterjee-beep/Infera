@@ -1,6 +1,6 @@
 # Mini LLM inference server
 
-Overall status **IN PROGRESS**. Current layer 09. Completed layer 01.
+Overall status **IN PROGRESS**. Current layer 10. Completed layer 01.
 Integration follows the rows in order. Each branch starts from validated develop.
 Only approved releases go to main.
 
@@ -14,8 +14,8 @@ Only approved releases go to main.
 | 06 | feature/06-sampling-engine | 03 | IMPLEMENTED | [#12](https://github.com/ahilchatterjee-beep/LLM/issues/12) | [#13](https://github.com/ahilchatterjee-beep/LLM/pull/13) | Seeded temperature and top-p per request |
 | 07 | feature/07-batching-engine | 05–06 | IMPLEMENTED | [#14](https://github.com/ahilchatterjee-beep/LLM/issues/14) | [#15](https://github.com/ahilchatterjee-beep/LLM/pull/15) | Mixed lengths match solo greedy tokens |
 | 08 | feature/08-request-scheduler | 07 | IMPLEMENTED | [#16](https://github.com/ahilchatterjee-beep/LLM/issues/16) | [#17](https://github.com/ahilchatterjee-beep/LLM/pull/17) | Mid-generation joins, eviction and backpressure |
-| 09 | feature/09-inference-engine-integration | 02–08 | REVIEW | [#18](https://github.com/ahilchatterjee-beep/LLM/issues/18) | — | End-to-end custom inference |
-| 10 | feature/10-streaming-api | 09 | NOT STARTED | — | — | Live SSE tokens and errors |
+| 09 | feature/09-inference-engine-integration | 02–08 | IMPLEMENTED | [#18](https://github.com/ahilchatterjee-beep/LLM/issues/18) | [#19](https://github.com/ahilchatterjee-beep/LLM/pull/19) | End-to-end custom inference |
+| 10 | feature/10-streaming-api | 09 | REVIEW | [#20](https://github.com/ahilchatterjee-beep/LLM/issues/20) | — | Live SSE tokens and errors |
 | 11 | feature/11-request-management | 08–10 | NOT STARTED | — | — | Limits, disconnect and cache release |
 | 12 | feature/12-monitoring-and-metrics | 09–11 | NOT STARTED | — | — | Health and metrics under load |
 | 13 | feature/13-benchmarking | 12 | NOT STARTED | — | — | 1/8/32 clients, three runs each, median CSV and profiling |
@@ -51,3 +51,5 @@ its calendar. Custom Qwen2 and continuous batching remain mandatory.
 07 PR #15 passed CI. 08 Ruff and 27 tests passed. Eight of 50 concurrent submissions entered the eight-slot queue before admission. FIFO refill and duplicate rejection passed.
 
 08 PR #17 passed CI. 09 Ruff and 29 CPU tests passed. Three real prompts matched six solo tokens each and the worker drained its queue. Simulated inference failure recovery passed.
+
+09 PR #19 passed CI. 10 Ruff and 31 CPU tests passed with a Starlette test client deprecation warning. Live Uvicorn returned seven token events then done on the official CPU model.
