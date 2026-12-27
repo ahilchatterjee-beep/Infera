@@ -1,17 +1,56 @@
 # Mini LLM Inference Server
 
-A Qwen2-0.5B-Instruct server under development. See [progress](PROJECT_PROGRESS.md)
-for validated capabilities. The engine lives in `engine/`, the HTTP interface
-in `server/`, load tests in `bench/` and CPU checks in `tests/`.
+Serve Qwen2-0.5B-Instruct on CPU or one CUDA device. A PyTorch worker
+groups active requests at each token boundary and streams results over HTTP.
+Transformers supplies the tokenizer, weights and reference implementation.
+The server runs its own forward pass, attention cache, sampler and scheduler.
 
-**[Browse the code on develop](https://github.com/ahilchatterjee-beep/LLM/tree/develop)** · [Setup instructions](https://github.com/ahilchatterjee-beep/LLM/blob/develop/README.md) · [Progress and test results](https://github.com/ahilchatterjee-beep/LLM/blob/develop/PROJECT_PROGRESS.md)
+**[Two-minute demo](demo/inference.mp4)** · [CPU measurements](results/README.md) · [Validation tracker](PROJECT_PROGRESS.md) · [API](#http-streaming) · [Docker](#docker-on-cpu)
+
+The demo replays [recorded SSE events](demo/trace.json) at half speed.
+The third answer contradicts itself. Token parity verifies inference behavior,
+and factual accuracy requires independent review.
+
+## Quick start
 
 Development is underway. The `main` branch is reserved for approved releases. To try the latest integrated code, clone `develop`.
 
 ```bash
 git clone --branch develop https://github.com/ahilchatterjee-beep/LLM.git
 cd LLM
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m uvicorn server.app:app --host 127.0.0.1 --port 8000
 ```
+
+Use Python 3.12. In PowerShell replace the activation line with
+`.\.venv\Scripts\Activate.ps1`. The first launch downloads the model.
+Check [health](http://127.0.0.1:8000/health) and open
+[interactive API docs](http://127.0.0.1:8000/docs) after startup.
+Keep the service on loopback. It has no authentication or TLS.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    A[POST /generate] --> B[Validate and tokenize]
+    B --> C[Bounded FIFO]
+    C --> D[Scheduler]
+    D --> E[Pad rows and compute positions]
+    E --> F[Custom Qwen2 decoder]
+    F <--> G[Per-request KV cache]
+    F --> H[Sample one token per request]
+    H --> I[SSE output queues]
+    H -->|unfinished| D
+    H -->|EOS or limit| J[Release cache and slot]
+    I -->|disconnect| J
+    D --> K[Health and metrics]
+```
+
+Only the worker mutates active KV tensors. CPU tests use small random
+Qwen2 configurations without weights. The real checkpoint checks below
+require a download or a populated cache.
 
 ## Development
 
@@ -193,3 +232,25 @@ docker run --rm -p 127.0.0.1:8000:8000 -v qwen-cache:/home/inference/cache mini-
 First startup downloads the pinned weights. The named volume preserves
 the cache. CI runs an isolated loopback health and SSE check inside the
 image using a randomly initialized tiny Qwen2. The image runs as UID 10001.
+
+## Kaggle on one T4
+
+Import [the notebook](demo/kaggle.ipynb) into a fresh Kaggle session with
+Internet and T4 access enabled. Use an account authorized for GPU notebooks.
+If two T4s are attached, the notebook exposes only device 0 to the server.
+It checks device visibility, uses float16, runs reference comparisons and
+starts a temporary loopback server for the benchmark. Save the CSVs and
+chart from the working directory with the tested commit and environment.
+Stop the session after collecting results. The notebook was syntax checked
+locally. A signed-in GPU run is pending.
+
+## Release status and limitations
+
+The CPU test suite, real-model checks and container smoke test are recorded
+in [the tracker](PROJECT_PROGRESS.md). The CPU load test reached 1.19x serial
+throughput at 32 clients with a two-token cap. The 3x target, zero memory
+growth, full single-T4 run and live vLLM comparison remain unverified.
+Full attention uses quadratic prompt memory. Long mixed batches can delay
+ongoing requests during prefill. The service supports one worker and a
+single user prompt per call. Paged caching and a chat-compatible endpoint
+are outside the current implementation.
