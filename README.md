@@ -139,3 +139,29 @@ local server and measure it. Add `--url http://127.0.0.1:8000` for an
 existing server. Peak CUDA allocated bytes are available only for the
 in-process GPU run. Plot using `python -m bench.chart trials.csv plot.png "Qwen2"`.
 See [measured CPU results and profiling](results/README.md).
+
+## Comparison
+
+No CUDA runtime or vLLM was available on the Windows test machine. Kaggle
+requires authentication. The [CPU fallback](results/hf.csv) used
+`OMP_NUM_THREADS=4 python -m bench.hf_compare` with Transformers generate
+and the custom cached path. Both used float32 eager attention, the first
+four baseline prompts and a four-token cap, excluding HTTP and encoding.
+After warmup and three trials with alternating order, HF reached 5.16 tokens/s
+and custom 4.65 median. All generated IDs matched. These are serial results.
+
+For the GPU comparison, stop the custom server and use a separate Linux
+environment on the same device. Record the vLLM version and GPU driver.
+Follow the [vLLM serving reference](https://docs.vllm.ai/en/stable/cli/serve/).
+
+```bash
+CUDA_VISIBLE_DEVICES=0 vllm serve Qwen/Qwen2-0.5B-Instruct \
+  --revision c540970f9e29518b1d8f06ab8b24cba66ad77b6d \
+  --dtype float16 --generation-config vllm --max-model-len 1536 --host 127.0.0.1
+```
+
+From the project environment run `python -m bench.vllm_client --limit 32`.
+Match the custom limit and compare actual token counts before interpreting
+throughput. The client uses vLLM usage counts and first nonempty content.
+EOS accounting or byte buffering can differ. External process memory is
+unavailable to this client. Record GPU telemetry separately for both runs.

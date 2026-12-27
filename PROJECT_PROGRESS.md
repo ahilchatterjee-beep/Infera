@@ -1,6 +1,6 @@
 # Mini LLM inference server
 
-Overall status **IN PROGRESS**. Current layer 13. Completed layer 01.
+Overall status **IN PROGRESS**. Current layer 14. Completed layer 01.
 Integration follows the rows in order. Each branch starts from validated develop.
 Only approved releases go to main.
 
@@ -18,8 +18,8 @@ Only approved releases go to main.
 | 10 | feature/10-streaming-api | 09 | IMPLEMENTED | [#20](https://github.com/ahilchatterjee-beep/LLM/issues/20) | [#21](https://github.com/ahilchatterjee-beep/LLM/pull/21) | Live SSE tokens and errors |
 | 11 | feature/11-request-management | 08–10 | IMPLEMENTED | [#22](https://github.com/ahilchatterjee-beep/LLM/issues/22) | [#23](https://github.com/ahilchatterjee-beep/LLM/pull/23) | Limits, disconnect and cache release |
 | 12 | feature/12-monitoring-and-metrics | 09–11 | IMPLEMENTED | [#24](https://github.com/ahilchatterjee-beep/LLM/issues/24) | [#25](https://github.com/ahilchatterjee-beep/LLM/pull/25) | Health and metrics under load |
-| 13 | feature/13-benchmarking | 12 | REVIEW | [#26](https://github.com/ahilchatterjee-beep/LLM/issues/26) | — | 1/8/32 clients, three runs each, median CSV and profiling |
-| 14 | feature/14-vllm-comparison | 13 | NOT STARTED | — | — | Matched vLLM runs or documented limitation and HF fallback |
+| 13 | feature/13-benchmarking | 12 | IMPLEMENTED | [#26](https://github.com/ahilchatterjee-beep/LLM/issues/26) | [#27](https://github.com/ahilchatterjee-beep/LLM/pull/27) | 1/8/32 clients, three runs each, median CSV and profiling |
+| 14 | feature/14-vllm-comparison | 13 | REVIEW | [#28](https://github.com/ahilchatterjee-beep/LLM/issues/28) | — | Matched vLLM runs or documented limitation and HF fallback |
 | 15 | feature/15-testing-and-reliability | 09–14 | NOT STARTED | — | — | 32 simultaneous and 500 sequential requests with memory checks |
 | 16 | feature/16-docker-and-ci | 15 | NOT STARTED | — | — | Docker smoke test and green CPU CI |
 | 17 | feature/17-documentation-and-release | 01–16 | NOT STARTED | — | — | Timed clean install, diagram, report, charts and two-minute demo |
@@ -59,3 +59,5 @@ its calendar. Custom Qwen2 and continuous batching remain mandatory.
 11 PR #23 passed CI. 12 Ruff and 33 tests passed. Snapshots verified active and queued counts, two cancellations, one completed generation, an unavailable worker and idle metrics.
 
 12 PR #25 passed CI. 13 Ruff and 36 tests passed. 288 CPU streams completed. Median 32-client throughput reached 1.19x serial at a two-token cap. Target missed. T4 measurements pending Kaggle sign-in.
+
+13 PR #27 passed CI. 14 Ruff and 38 tests passed. vLLM unavailable locally. Three serial CPU fallback trials matched token IDs. HF reached 5.16 tokens/s and custom 4.65 median.
