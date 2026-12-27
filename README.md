@@ -42,3 +42,12 @@ without a repetition penalty and stops at either configured EOS ID.
 Run `python -m bench.baseline --limit 32 > baseline.csv` for a warmup and
 20 serial prompts. Timing includes prefill and excludes tokenization. Counts
 include sampled EOS. Peak allocated CUDA bytes are blank on CPU.
+
+## Verify the custom forward pass
+
+Run `python -m bench.equivalence`. The custom implementation uses strict
+parameter assignment from the reference model, preserving tied storage.
+It computes full causal grouped-query attention, rotary positions, RMSNorm
+and the gated SiLU network. The checker compares each block input, the
+normalized output and logits using absolute and relative tolerances of
+1e-4 for float32 and 0.02 for float16. The latter remains unverified on T4.
