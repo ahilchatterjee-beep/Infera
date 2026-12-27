@@ -1,0 +1,21 @@
+prompt,device,tokens,seconds,tokens_per_s,peak_bytes
+Give one fact about Mars.,cuda:0,32,1.07392,29.79735,1038737408
+Give one fact about Saturn.,cuda:0,29,0.95009,30.52331,1037820928
+Give one fact about Venus.,cuda:0,32,1.10862,28.86478,1038673408
+Give one fact about the Moon.,cuda:0,18,0.60781,29.61466,1030749696
+Give one fact about the Sun.,cuda:0,18,0.59818,30.09122,1030749696
+Give one fact about oceans.,cuda:0,32,1.04937,30.49461,1038673408
+Give one fact about rivers.,cuda:0,32,1.05068,30.45654,1038673408
+Give one fact about forests.,cuda:0,32,1.08081,29.60743,1038673408
+Give one fact about mountains.,cuda:0,32,1.06415,30.07091,1038673408
+Give one fact about deserts.,cuda:0,32,1.04895,30.50662,1039283200
+Give one fact about whales.,cuda:0,32,1.05009,30.47362,1038673408
+Give one fact about bees.,cuda:0,23,0.75599,30.42385,1033585664
+Give one fact about owls.,cuda:0,32,1.07157,29.86286,1039283200
+Give one fact about tigers.,cuda:0,32,1.08201,29.57467,1039283200
+Give one fact about dolphins.,cuda:0,32,1.05999,30.1891,1038673408
+Give one fact about gravity.,cuda:0,12,0.39678,30.24358,1026482688
+Give one fact about light.,cuda:0,32,1.06386,30.07921,1038673408
+Give one fact about sound.,cuda:0,32,1.05855,30.23,1038673408
+Give one fact about magnets.,cuda:0,12,0.39698,30.22822,1026482688
+Give one fact about electricity.,cuda:0,32,1.05716,30.2697,1038673408
