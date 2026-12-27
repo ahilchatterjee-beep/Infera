@@ -1,6 +1,6 @@
 # Mini LLM inference server
 
-Overall status **IN PROGRESS**. Current layer 05. Completed layer 01.
+Overall status **IN PROGRESS**. Current layer 06. Completed layer 01.
 Integration follows the rows in order. Each branch starts from validated develop.
 Only approved releases go to main.
 
@@ -10,8 +10,8 @@ Only approved releases go to main.
 | 02 | feature/02-model-loading | 01 | IMPLEMENTED | [#3](https://github.com/ahilchatterjee-beep/LLM/issues/3) | [#4](https://github.com/ahilchatterjee-beep/LLM/pull/4) | Qwen2 weights and tokenizer load on CPU and one T4 |
 | 03 | feature/03-tokenization-and-decoding | 02 | IMPLEMENTED | [#5](https://github.com/ahilchatterjee-beep/LLM/issues/5) | [#6](https://github.com/ahilchatterjee-beep/LLM/pull/6) | EOS and length tests, 20-prompt baseline |
 | 04 | feature/04-model-architecture | 02–03 | IMPLEMENTED | [#7](https://github.com/ahilchatterjee-beep/LLM/issues/7) | [#8](https://github.com/ahilchatterjee-beep/LLM/pull/8) | HF intermediate and logits tolerance tests |
-| 05 | feature/05-kv-cache | 04 | REVIEW | [#9](https://github.com/ahilchatterjee-beep/LLM/issues/9) | [#11](https://github.com/ahilchatterjee-beep/LLM/pull/11) | Identical greedy tokens on 50 fixed prompts, cleanup |
-| 06 | feature/06-sampling-engine | 03 | NOT STARTED | — | — | Seeded temperature and top-p per request |
+| 05 | feature/05-kv-cache | 04 | IMPLEMENTED | [#9](https://github.com/ahilchatterjee-beep/LLM/issues/9) | [#11](https://github.com/ahilchatterjee-beep/LLM/pull/11) | Identical greedy tokens on 50 fixed prompts, cleanup |
+| 06 | feature/06-sampling-engine | 03 | REVIEW | [#12](https://github.com/ahilchatterjee-beep/LLM/issues/12) | — | Seeded temperature and top-p per request |
 | 07 | feature/07-batching-engine | 05–06 | NOT STARTED | — | — | Mixed lengths match solo greedy tokens |
 | 08 | feature/08-request-scheduler | 07 | NOT STARTED | — | — | Mid-generation joins, eviction and backpressure |
 | 09 | feature/09-inference-engine-integration | 02–08 | NOT STARTED | — | — | End-to-end custom inference |
@@ -43,3 +43,5 @@ its calendar. Custom Qwen2 and continuous batching remain mandatory.
 
 04 PR #8 passed CPU CI and merged. T4 pending.
 05 CPU tests initially exposed an unset EOS in the tiny fixture. Length-only stopping now handles this case. All 14 tests and Ruff passed after correction, including cleanup on error. Official float32 CPU checkpoint matched all 50 fixed prompts exactly at a four-token cap. T4 pending.
+
+05 PR #11 passed CPU CI and merged. 06 Ruff and 22 CPU tests passed including 32 interleaved draws with identical seeds.
