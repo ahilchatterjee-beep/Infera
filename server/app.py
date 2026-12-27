@@ -10,14 +10,14 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from engine.config import Settings
-from engine.inference import Engine
+from engine.inference import Engine, PromptTooLong
 from engine.sampling import Sampling
 
 
 class Generate(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False, strict=True)
     prompt: str = Field(min_length=1)
-    max_new_tokens: int = Field(default=32, ge=1)
+    max_new_tokens: int = Field(default=32, ge=1, le=512)
     temperature: float = Field(default=0, ge=0)
     top_p: float = Field(default=1, gt=0, le=1)
     seed: int | None = Field(default=None, ge=0, lt=2**63)
@@ -54,6 +54,19 @@ async def stream(engine, req):
         yield event("error", message="Generation failed")
 
 
+class GenerationResponse(StreamingResponse):
+    def __init__(self, engine, req, **kwargs):
+        self.engine = engine
+        self.req = req
+        super().__init__(stream(engine, req), **kwargs)
+
+    async def __call__(self, scope, receive, send):
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            self.engine.cancel(self.req)
+
+
 def create_app(factory=None):
     @asynccontextmanager
     async def lifespan(app):
@@ -78,12 +91,15 @@ def create_app(factory=None):
                 body.max_new_tokens,
                 Sampling(body.temperature, body.top_p, body.seed),
             )
+        except PromptTooLong as exc:
+            raise HTTPException(413, str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
         except Full as exc:
             raise HTTPException(429, "Request queue full") from exc
-        return StreamingResponse(
-            stream(engine, req),
+        return GenerationResponse(
+            engine,
+            req,
             media_type="text/event-stream",
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )

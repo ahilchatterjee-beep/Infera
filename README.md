@@ -113,3 +113,11 @@ are server-sent events with JSON data. Concatenate text from each token
 and the terminal done event. A token includes token_id and may have empty
 text while Unicode bytes accumulate. A terminal error event replaces
 done if generation fails after the stream starts.
+
+## Limits and cancellation
+
+The service rejects prompts over 16,384 characters or 1,024 templated tokens
+with HTTP 413. Output limits range from 1 through 512 tokens. Invalid fields
+return 422. A full waiting queue returns 429. Defaults allow 64 waiting and
+8 active requests. Closing the stream removes a waiting request immediately
+or releases its active cache at the next safe iteration boundary.
