@@ -1,0 +1,58 @@
+"""Load a pinned reference model for CPU or one CUDA device."""
+
+import logging
+
+import torch
+from transformers import AutoModelForCausalLM, AutoTokenizer
+
+from engine.config import Settings
+
+MODEL = "Qwen/Qwen2-0.5B-Instruct"
+REVISION = "c540970f9e29518b1d8f06ab8b24cba66ad77b6d"
+
+
+def runtime(settings: Settings):
+    if settings.device != "cpu":
+        if torch.cuda.is_available():
+            return torch.device("cuda:0"), torch.float16
+        if settings.device == "cuda":
+            raise RuntimeError("CUDA requested but unavailable")
+    return torch.device("cpu"), torch.float32
+
+
+@torch.inference_mode()
+def validate(model, tokenizer):
+    if model.config.model_type != "qwen2" or model.training:
+        raise ValueError("Expected Qwen2 in evaluation mode")
+    vocab = model.config.vocab_size
+    if len(tokenizer) > vocab or tokenizer.eos_token_id is None:
+        raise ValueError("Incompatible tokenizer")
+    ids = tokenizer("Hello", return_tensors="pt").input_ids.to(model.device)
+    logits = model(input_ids=ids, use_cache=False).logits
+    if logits.shape != (*ids.shape, vocab) or not torch.isfinite(logits).all():
+        raise ValueError("Invalid Qwen2 logits")
+
+
+def load_reference(settings: Settings):
+    device, dtype = runtime(settings)
+    tokenizer = AutoTokenizer.from_pretrained(MODEL, revision=REVISION)
+    model = (
+        AutoModelForCausalLM.from_pretrained(
+            MODEL,
+            revision=REVISION,
+            dtype=dtype,
+            use_safetensors=True,
+            attn_implementation="eager",
+        )
+        .to(device)
+        .eval()
+    )
+    validate(model, tokenizer)
+    return model, tokenizer
+
+
+if __name__ == "__main__":
+    settings = Settings.from_env()
+    settings.configure_logging()
+    model, tokenizer = load_reference(settings)
+    logging.info("Validated %s on %s in %s", MODEL, model.device, model.dtype)
