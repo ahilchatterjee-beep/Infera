@@ -80,3 +80,20 @@ Producers submit unique request IDs to a bounded FIFO. A single consumer
 takes a snapshot before each decode step. It removes completed requests
 after the step and fills available slots on the next iteration. Waiting
 capacity and active batch size are independent.
+
+## Inference worker
+
+```python
+from engine.config import Settings
+from engine.inference import Engine
+
+engine = Engine.load(Settings.from_env())
+try:
+    request = engine.submit("Explain solar eclipses.", limit=32)
+    print(engine.tokenizer.decode(list(request.tokens())))
+finally:
+    engine.close()
+```
+
+The worker selects one token per active request per step and omits EOS
+from the output queue. Close drains accepted work before returning.

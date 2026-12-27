@@ -1,6 +1,6 @@
 # Mini LLM inference server
 
-Overall status **IN PROGRESS**. Current layer 08. Completed layer 01.
+Overall status **IN PROGRESS**. Current layer 09. Completed layer 01.
 Integration follows the rows in order. Each branch starts from validated develop.
 Only approved releases go to main.
 
@@ -13,8 +13,8 @@ Only approved releases go to main.
 | 05 | feature/05-kv-cache | 04 | IMPLEMENTED | [#9](https://github.com/ahilchatterjee-beep/LLM/issues/9) | [#11](https://github.com/ahilchatterjee-beep/LLM/pull/11) | Identical greedy tokens on 50 fixed prompts, cleanup |
 | 06 | feature/06-sampling-engine | 03 | IMPLEMENTED | [#12](https://github.com/ahilchatterjee-beep/LLM/issues/12) | [#13](https://github.com/ahilchatterjee-beep/LLM/pull/13) | Seeded temperature and top-p per request |
 | 07 | feature/07-batching-engine | 05–06 | IMPLEMENTED | [#14](https://github.com/ahilchatterjee-beep/LLM/issues/14) | [#15](https://github.com/ahilchatterjee-beep/LLM/pull/15) | Mixed lengths match solo greedy tokens |
-| 08 | feature/08-request-scheduler | 07 | REVIEW | [#16](https://github.com/ahilchatterjee-beep/LLM/issues/16) | — | Mid-generation joins, eviction and backpressure |
-| 09 | feature/09-inference-engine-integration | 02–08 | NOT STARTED | — | — | End-to-end custom inference |
+| 08 | feature/08-request-scheduler | 07 | IMPLEMENTED | [#16](https://github.com/ahilchatterjee-beep/LLM/issues/16) | [#17](https://github.com/ahilchatterjee-beep/LLM/pull/17) | Mid-generation joins, eviction and backpressure |
+| 09 | feature/09-inference-engine-integration | 02–08 | REVIEW | [#18](https://github.com/ahilchatterjee-beep/LLM/issues/18) | — | End-to-end custom inference |
 | 10 | feature/10-streaming-api | 09 | NOT STARTED | — | — | Live SSE tokens and errors |
 | 11 | feature/11-request-management | 08–10 | NOT STARTED | — | — | Limits, disconnect and cache release |
 | 12 | feature/12-monitoring-and-metrics | 09–11 | NOT STARTED | — | — | Health and metrics under load |
@@ -49,3 +49,5 @@ its calendar. Custom Qwen2 and continuous batching remain mandatory.
 06 PR #13 passed CPU CI. 07 Ruff and 24 tests passed. Three mixed-length official CPU prompts matched 12 of 12 generated IDs from solo execution.
 
 07 PR #15 passed CI. 08 Ruff and 27 tests passed. Eight of 50 concurrent submissions entered the eight-slot queue before admission. FIFO refill and duplicate rejection passed.
+
+08 PR #17 passed CI. 09 Ruff and 29 CPU tests passed. Three real prompts matched six solo tokens each and the worker drained its queue. Simulated inference failure recovery passed.
