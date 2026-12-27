@@ -32,3 +32,13 @@ For subsequent offline runs set `HF_HUB_OFFLINE=1` after a successful download.
 Auto mode uses CUDA device 0 in float16 if available, otherwise CPU in
 float32. On Kaggle set `CUDA_VISIBLE_DEVICES=0` and `LLM_DEVICE=cuda`
 before starting Python. Explicit CUDA mode fails if the GPU is unavailable.
+
+## Uncached decoding
+
+Run `python -m engine.decoding "What is the capital of France?" --limit 32`.
+The chat template wraps a user message. Greedy selection uses raw logits
+without a repetition penalty and stops at either configured EOS ID.
+
+Run `python -m bench.baseline --limit 32 > baseline.csv` for a warmup and
+20 serial prompts. Timing includes prefill and excludes tokenization. Counts
+include sampled EOS. Peak allocated CUDA bytes are blank on CPU.
