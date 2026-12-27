@@ -30,6 +30,7 @@ class Request:
     cache: KVCache = field(default_factory=KVCache)
     output: Queue = field(default_factory=Queue)
     generated: int = 0
+    finish_reason: str | None = None
     cancelled: Event = field(default_factory=Event)
     started: float = field(default_factory=monotonic)
 
@@ -116,6 +117,7 @@ class Engine:
                     self.metrics.token(req)
                     req.output.put(token)
                 if token in self.stops or req.generated >= req.limit:
+                    req.finish_reason = "stop" if token in self.stops else "length"
                     self._finish(req)
                 else:
                     req.row = req.row.new_tensor([token])
@@ -123,15 +125,19 @@ class Engine:
                 logging.exception("Sampling failed")
                 self._finish(req, RuntimeError("Sampling failed"))
 
+    def _iteration(self):
+        # Keep all request references in this frame, including the loop variable.
+        batch = []
+        for _, req in self.scheduler.batch(timeout=0.05):
+            if req.cancelled.is_set():
+                self._finish(req)
+            else:
+                batch.append(req)
+        if batch:
+            self._step(batch)
+
     def _run(self):
         while True:
-            batch = []
-            for _, req in self.scheduler.batch(timeout=0.05):
-                if req.cancelled.is_set():
-                    self._finish(req)
-                else:
-                    batch.append(req)
-            if batch:
-                self._step(batch)
-            elif self.closed and self.scheduler.counts() == (0, 0):
+            self._iteration()
+            if self.closed and self.scheduler.counts() == (0, 0):
                 return

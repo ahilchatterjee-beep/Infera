@@ -1,5 +1,8 @@
 # Single T4 results
 
+These measurements predate the CUDA batching change. See the
+[follow-up on token parity, throughput and memory](follow-up.md).
+
 At 32 clients, the custom server reached **148.88 tokens/s** at an
 eight-token cap, 4.62× its serial rate. vLLM reached **343.62 tokens/s**
 (2.31× custom). This is the cleanest comparison by output volume. All
@@ -54,8 +57,8 @@ from eight to 32 increased throughput by only 2.6% while p95 rose from
 Custom counts streamed tokens excluding stop IDs. vLLM reports completion
 usage. At cap 12 counts were 382 versus 384. At cap 32 vLLM reported 904.
 Custom solo decoding produced 904 IDs including ten stops. Custom HTTP
-reported 894 except for two 32-client runs with 892. This variation remains
-[open in #42](https://github.com/ahilchatterjee-beep/LLM/issues/42).
+reported 894 except for two 32-client runs with 892. This prompted
+[issue #42](https://github.com/ahilchatterjee-beep/LLM/issues/42).
 The workload in groups of eight matched solo IDs, as did three direct
 32-request engine bursts (96 responses, 894 emitted tokens per burst).
 Those checks cannot establish HTTP equivalence.

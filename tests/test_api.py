@@ -18,12 +18,24 @@ def test_stream(reference):
             "event: done"
         ]
         assert all("text" in json.loads(f.splitlines()[1][6:]) for f in frames)
+        assert json.loads(frames[-1].splitlines()[1][6:])["finish_reason"] == "length"
         for body in (
             {"prompt": " "},
             {"prompt": "a", "top_p": 0},
             {"prompt": "x", "seed": -1},
         ):
             assert client.post("/generate", json=body).status_code == 422
+
+
+def test_stop_reason(reference, monkeypatch):
+    model = Qwen2.from_reference(reference)
+    model.generation_config.eos_token_id = 2
+    tokens = iter([1, 2])
+    monkeypatch.setattr("engine.sampling.Sampler.__call__", lambda *_: next(tokens))
+    with TestClient(create_app(lambda: Engine(model, TinyTokenizer()))) as client:
+        response = client.post("/generate", json={"prompt": "a", "max_new_tokens": 2})
+        assert response.text.count("event: token") == 1
+        assert '"finish_reason": "stop"' in response.text
 
 
 def test_stream_error(reference, monkeypatch):

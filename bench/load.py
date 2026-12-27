@@ -6,6 +6,7 @@ import csv
 import json
 import math
 import statistics
+from contextlib import asynccontextmanager
 from pathlib import Path
 from time import perf_counter
 
@@ -16,7 +17,7 @@ from bench.baseline import PROMPTS
 WORK = (PROMPTS * 2)[:32]
 
 
-async def request(client, prompt, limit):
+async def request(client, prompt, limit, *, trace=None):
     start = perf_counter()
     count = 0
     first = None
@@ -34,12 +35,16 @@ async def request(client, prompt, limit):
                 if event == "error":
                     raise RuntimeError(payload)
                 if event == "done":
+                    if trace is not None:
+                        trace["finish_reason"] = payload["finish_reason"]
                     if not count:
                         raise ValueError("No tokens")
                     return count, first, perf_counter() - start
                 if event == "token":
                     first = first or perf_counter() - start
                     count += 1
+                    if trace is not None:
+                        trace["ids"].append(payload["token_id"])
     raise RuntimeError("Truncated stream")
 
 
@@ -103,10 +108,14 @@ async def run(url, limit, path, send=request, gpu=False):
                 writer.writerow(median)
 
 
-async def local(limit, path):
+@asynccontextmanager
+async def local_server(application=None):
     import uvicorn
 
     from server.app import app
+
+    if application is not None:
+        app = application
 
     server = uvicorn.Server(
         uvicorn.Config(
@@ -120,11 +129,15 @@ async def local(limit, path):
                 await task
                 raise RuntimeError("Startup failed")
             await asyncio.sleep(0.1)
-        gpu = app.state.engine.model.device.type == "cuda"
-        await run("http://127.0.0.1:18765", limit, path, gpu=gpu)
+        yield "http://127.0.0.1:18765", app.state.engine
     finally:
         server.should_exit = True
         await task
+
+
+async def local(limit, path):
+    async with local_server() as (url, engine):
+        await run(url, limit, path, gpu=engine.model.device.type == "cuda")
 
 
 if __name__ == "__main__":
