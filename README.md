@@ -121,3 +121,12 @@ with HTTP 413. Output limits range from 1 through 512 tokens. Invalid fields
 return 422. A full waiting queue returns 429. Defaults allow 64 waiting and
 8 active requests. Closing the stream removes a waiting request immediately
 or releases its active cache at the next safe iteration boundary.
+
+## Monitoring
+
+GET /health returns status ok or HTTP 503 when the worker is unavailable.
+GET /metrics returns queue_length, active_requests, completed, failed,
+cancelled and generated_tokens excluding EOS. tokens_per_second divides
+emitted tokens by process engine uptime, including idle time.
+mean_ttft_seconds averages time from submission after tokenization to the
+first emitted token, including queue time. It is null before any output.

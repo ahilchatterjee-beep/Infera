@@ -4,12 +4,14 @@ import logging
 from dataclasses import dataclass, field
 from queue import Queue
 from threading import Event, Lock, Thread
+from time import monotonic
 from uuid import uuid4
 
 from engine.batching import next_logits
 from engine.cache import KVCache
 from engine.decoding import encode, stop_ids
 from engine.loading import load_reference
+from engine.metrics import Metrics
 from engine.model import Qwen2
 from engine.sampling import Sampler, Sampling
 from engine.scheduler import Scheduler
@@ -29,6 +31,7 @@ class Request:
     output: Queue = field(default_factory=Queue)
     generated: int = 0
     cancelled: Event = field(default_factory=Event)
+    started: float = field(default_factory=monotonic)
 
     def tokens(self):
         while (item := self.output.get()) is not None:
@@ -43,6 +46,7 @@ class Engine:
         self.tokenizer = tokenizer
         self.stops = stop_ids(model)
         self.scheduler = Scheduler(capacity, batch_size)
+        self.metrics = Metrics()
         self.lock = Lock()
         self.closed = False
         self.worker = Thread(target=self._run, name="inference", daemon=True)
@@ -74,6 +78,7 @@ class Engine:
     def cancel(self, req):
         req.cancelled.set()
         if self.scheduler.remove_waiting(req.key) is not None:
+            self.metrics.finish("cancelled")
             req.output.put(None)
 
     def close(self):
@@ -84,6 +89,10 @@ class Engine:
     def _finish(self, req, error=None):
         self.scheduler.finish(req.key)
         req.cache.clear()
+        if error:
+            self.metrics.finish("failed")
+        else:
+            self.metrics.finish("cancelled" if req.cancelled.is_set() else "completed")
         req.output.put(error)
 
     def _step(self, batch):
@@ -104,6 +113,7 @@ class Engine:
                 token = req.sampler(logits)
                 req.generated += 1
                 if token not in self.stops:
+                    self.metrics.token(req)
                     req.output.put(token)
                 if token in self.stops or req.generated >= req.limit:
                     self._finish(req)

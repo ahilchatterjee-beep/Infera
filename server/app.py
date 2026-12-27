@@ -81,6 +81,21 @@ def create_app(factory=None):
 
     api = FastAPI(lifespan=lifespan)
 
+    @api.get("/health")
+    async def health():
+        engine = api.state.engine
+        if engine.closed or not engine.worker.is_alive():
+            raise HTTPException(503, "Inference worker unavailable")
+        return {"status": "ok"}
+
+    @api.get("/metrics")
+    async def metrics():
+        engine = api.state.engine
+        queued, active = engine.scheduler.counts()
+        return dict(
+            engine.metrics.snapshot(), queue_length=queued, active_requests=active
+        )
+
     @api.post("/generate", response_class=StreamingResponse)
     async def generate(body: Generate):
         engine = api.state.engine

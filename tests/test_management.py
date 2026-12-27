@@ -26,6 +26,8 @@ def test_limits_and_cancel(reference, monkeypatch):
             assert entered.wait(5)
             assert active.cache.length == 1
             queued = engine.submit("b")
+            data = client.get("/metrics").json()
+            assert data["queue_length"] == data["active_requests"] == 1
             for body, status in (
                 ({"prompt": "x"}, 429),
                 ({"prompt": "x" * 1025}, 413),
@@ -39,6 +41,7 @@ def test_limits_and_cancel(reference, monkeypatch):
             release.set()
         assert active.output.get(timeout=5) is None
         assert not active.cache.layers
+        assert client.get("/metrics").json()["cancelled"] == 2
         assert engine.scheduler.counts() == (0, 0)
         assert (
             client.post(
