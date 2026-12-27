@@ -174,3 +174,11 @@ Match the custom limit and compare actual token counts before interpreting
 throughput. The client uses vLLM usage counts and first nonempty content.
 EOS accounting or byte buffering can differ. External process memory is
 unavailable to this client. Record GPU telemetry separately for both runs.
+
+## Reliability
+
+With development dependencies installed, run
+`python -m bench.reliability > reliability.csv` for 500 sequential
+in-process API calls. The script checks completion and cache release,
+samples resident memory and records CUDA allocations when available.
+Review [the memory findings](results/README.md#reliability) separately.
