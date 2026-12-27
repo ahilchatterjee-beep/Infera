@@ -66,3 +66,10 @@ Each request creates its own `Sampler(Sampling(temperature, top_p, seed), device
 Zero temperature selects the largest logit. Positive temperatures scale the
 logits before softmax. Top-p keeps the shortest descending prefix reaching
 the requested mass. Seeds reproduce draws on the same runtime and device.
+
+## Mixed-length batches
+
+`engine.batching.next_logits` accepts one unpadded token vector and cache per
+request. It right-pads inputs, applies row-specific causal masks and absolute
+positions, and projects only the final valid state. KV storage excludes
+padding. Batch assembly temporarily copies cache tensors.
