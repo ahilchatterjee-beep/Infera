@@ -73,3 +73,10 @@ the requested mass. Seeds reproduce draws on the same runtime and device.
 request. It right-pads inputs, applies row-specific causal masks and absolute
 positions, and projects only the final valid state. KV storage excludes
 padding. Batch assembly temporarily copies cache tensors.
+
+## Scheduler
+
+Producers submit unique request IDs to a bounded FIFO. A single consumer
+takes a snapshot before each decode step. It removes completed requests
+after the step and fills available slots on the next iteration. Waiting
+capacity and active batch size are independent.
