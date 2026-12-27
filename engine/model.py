@@ -6,6 +6,8 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
+from engine.batching import Batch
+
 
 class Output(NamedTuple):
     logits: torch.Tensor
@@ -138,20 +140,25 @@ class Qwen2(nn.Module):
             raise ValueError("Pass both use_cache=True and a request cache")
         x = self.model.embed_tokens(input_ids)
         length = x.size(1)
-        start = cache.length if use_cache else 0
-        if start + length > self.config.max_position_embeddings:
-            raise ValueError("Context window exceeded")
-        keys = torch.arange(start + length, device=x.device)
-        positions = keys[None, start:]
+        if isinstance(cache, Batch):
+            positions, mask = cache.positions, cache.mask
+        else:
+            start = cache.length if use_cache else 0
+            if start + length > self.config.max_position_embeddings:
+                raise ValueError("Context window exceeded")
+            keys = torch.arange(start + length, device=x.device)
+            positions = keys[None, start:]
+            mask = positions.T >= keys
         dim = self.config.hidden_size // self.config.num_attention_heads
         angles = rotary_angles(positions, dim, self.config.rope_theta, x.dtype)
-        mask = positions.T >= keys
         states = []
         for index, layer in enumerate(self.model.layers):
             if output_hidden_states:
                 states.append(x)
             x = layer(x, angles, mask, cache, index)
         x = self.model.norm(x)
+        if isinstance(cache, Batch):
+            x = x[torch.arange(x.size(0), device=x.device), cache.last]
         if output_hidden_states:
             states.append(x)
         return Output(self.lm_head(x), tuple(states))
