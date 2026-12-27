@@ -1,0 +1,33 @@
+# Mini LLM inference server
+
+Overall status **REVIEW**. Current layer 01. Completed layers none.
+Integration follows the rows in order. Each branch starts from validated develop.
+Only approved releases go to main.
+
+| Layer | Branch | Depends on | Status | Issue | PR | Acceptance evidence required |
+|---|---|---|---|---|---|---|
+| 01 | feature/01-project-foundation | — | REVIEW | [#1](https://github.com/ahilchatterjee-beep/LLM/issues/1) | — | CPU pytest and Ruff in Actions |
+| 02 | feature/02-model-loading | 01 | NOT STARTED | — | — | Qwen2 weights and tokenizer load on CPU and one T4 |
+| 03 | feature/03-tokenization-and-decoding | 02 | NOT STARTED | — | — | EOS and length tests, 20-prompt baseline |
+| 04 | feature/04-model-architecture | 02–03 | NOT STARTED | — | — | HF intermediate and logits tolerance tests |
+| 05 | feature/05-kv-cache | 04 | NOT STARTED | — | — | Identical greedy tokens on 50 fixed prompts, cleanup |
+| 06 | feature/06-sampling-engine | 03 | NOT STARTED | — | — | Seeded temperature and top-p per request |
+| 07 | feature/07-batching-engine | 05–06 | NOT STARTED | — | — | Mixed lengths match solo greedy tokens |
+| 08 | feature/08-request-scheduler | 07 | NOT STARTED | — | — | Mid-generation joins, eviction and backpressure |
+| 09 | feature/09-inference-engine-integration | 02–08 | NOT STARTED | — | — | End-to-end custom inference |
+| 10 | feature/10-streaming-api | 09 | NOT STARTED | — | — | Live SSE tokens and errors |
+| 11 | feature/11-request-management | 08–10 | NOT STARTED | — | — | Limits, disconnect and cache release |
+| 12 | feature/12-monitoring-and-metrics | 09–11 | NOT STARTED | — | — | Health and metrics under load |
+| 13 | feature/13-benchmarking | 12 | NOT STARTED | — | — | 1/8/32 clients, three runs each, median CSV and profiling |
+| 14 | feature/14-vllm-comparison | 13 | NOT STARTED | — | — | Matched vLLM runs or documented limitation and HF fallback |
+| 15 | feature/15-testing-and-reliability | 09–14 | NOT STARTED | — | — | 32 simultaneous and 500 sequential requests with memory checks |
+| 16 | feature/16-docker-and-ci | 15 | NOT STARTED | — | — | Docker smoke test and green CPU CI |
+| 17 | feature/17-documentation-and-release | 01–16 | NOT STARTED | — | — | Timed clean install, diagram, report, charts and two-minute demo |
+
+## Validation log
+
+01 local CPU validation passed, 4 pytest cases and Ruff lint and format checks. Actions pending. GPU validation pending on one Kaggle T4 in float16.
+No known bugs or blockers recorded. Targets to measure include 3x throughput at
+32 users versus serial and under ten minutes from clone to running server.
+Source is Ahil's SRS dated 27 December 2026. The architectural sequence supersedes
+its calendar. Custom Qwen2 and continuous batching remain mandatory.
