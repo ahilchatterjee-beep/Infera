@@ -1,5 +1,6 @@
 """Exercise the same ASGI routes in-process and sample resident memory."""
 
+import argparse
 import csv
 import gc
 import sys
@@ -9,12 +10,23 @@ import torch
 from fastapi.testclient import TestClient
 
 from engine.cache import KVCache
+from engine.inference import Request
 from server.app import app
 
 
 def check(application, stream, count=500):
     writer = csv.writer(stream, lineterminator="\n")
-    writer.writerow(["requests", "rss_bytes", "gpu_bytes", "live_cache_layers"])
+    writer.writerow(
+        [
+            "requests",
+            "rss_bytes",
+            "gpu_bytes",
+            "live_cache_layers",
+            "live_requests",
+            "threads",
+            "python_blocks",
+        ]
+    )
     process = psutil.Process()
     with TestClient(application) as client:
         engine = application.state.engine
@@ -37,10 +49,11 @@ def check(application, stream, count=500):
                 one()
             if n % 50 == 0 or n == count:
                 gc.collect()
-                layers = sum(
-                    len(obj.layers) for obj in gc.get_objects() if type(obj) is KVCache
-                )
-                if layers or engine.scheduler.counts() != (0, 0):
+                objects = gc.get_objects()
+                layers = sum(len(obj.layers) for obj in objects if type(obj) is KVCache)
+                live = sum(type(obj) is Request for obj in objects)
+                del objects
+                if layers or live or engine.scheduler.counts() != (0, 0):
                     raise AssertionError("Retained request state")
                 writer.writerow(
                     [
@@ -48,6 +61,9 @@ def check(application, stream, count=500):
                         process.memory_info().rss,
                         torch.cuda.memory_allocated() if gpu else "",
                         layers,
+                        live,
+                        process.num_threads(),
+                        sys.getallocatedblocks(),
                     ]
                 )
                 stream.flush()
@@ -56,4 +72,9 @@ def check(application, stream, count=500):
 
 
 if __name__ == "__main__":
-    check(app, sys.stdout)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--count", type=int, default=500)
+    args = parser.parse_args()
+    if args.count < 1:
+        parser.error("count must be positive")
+    check(app, sys.stdout, args.count)

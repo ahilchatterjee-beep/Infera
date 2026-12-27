@@ -41,7 +41,7 @@ async def stream(engine, req):
                 tail = engine.tokenizer.decode(
                     pending, clean_up_tokenization_spaces=False
                 )
-                yield event("done", text=tail)
+                yield event("done", text=tail, finish_reason=req.finish_reason)
                 return
             pending.append(item)
             text = engine.tokenizer.decode(pending, clean_up_tokenization_spaces=False)
