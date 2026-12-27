@@ -22,7 +22,7 @@ Only approved releases go to main.
 | 14 | feature/14-vllm-comparison | 13 | COMPLETED | [#28](https://github.com/ahilchatterjee-beep/LLM/issues/28) | [#29](https://github.com/ahilchatterjee-beep/LLM/pull/29) | Matched vLLM runs or documented limitation and HF fallback |
 | 15 | feature/15-testing-and-reliability | 09–14 | IMPLEMENTED | [#30](https://github.com/ahilchatterjee-beep/LLM/issues/30) | [#33](https://github.com/ahilchatterjee-beep/LLM/pull/33) | 32 simultaneous and 500 sequential requests with memory checks |
 | 16 | feature/16-docker-and-ci | 15 | COMPLETED | [#34](https://github.com/ahilchatterjee-beep/LLM/issues/34) | [#35](https://github.com/ahilchatterjee-beep/LLM/pull/35) | Docker smoke test and green CPU CI |
-| 17 | feature/17-documentation-and-release | 01–16 | REVIEW | [#36](https://github.com/ahilchatterjee-beep/LLM/issues/36) | — | Timed clean install, diagram, report, charts and two-minute demo |
+| 17 | feature/17-documentation-and-release | 01–16 | REVIEW | [#36](https://github.com/ahilchatterjee-beep/LLM/issues/36) | [#37](https://github.com/ahilchatterjee-beep/LLM/pull/37) | Timed clean install, diagram, report, charts and two-minute demo |
 
 ## Validation log
 
@@ -69,7 +69,7 @@ its calendar. Custom Qwen2 and continuous batching remain mandatory.
 16 [Container build, health, SSE and CPU checks passed](https://github.com/ahilchatterjee-beep/LLM/actions/runs/52105526260).
 17 Fresh develop clone at 2ab84d3 through runtime install and HTTP 200 health
 took 229.49 seconds on Windows with pip caching and already downloaded weights.
-Cold download timing remains open. Demo duration verified at 1,200 frames
+A separate cold run at 37a4fab took 278.61 seconds including clone, fresh venv, pip --no-cache-dir, empty HF_HOME, model download, HTTP 200 and shutdown. This met the ten-minute target on this machine. Demo duration verified at 1,200 frames
 and 120 seconds. Three recorded HTTP requests emitted 57 tokens total.
 Notebook syntax, Ruff and 41 CPU tests passed after notebook formatting.
 Starlette test client emits an AnyIO deprecation warning.
@@ -79,5 +79,5 @@ Starlette test client emits an AnyIO deprecation warning.
 - 02–05 and 13 need a signed-in Kaggle T4 session. Run the [notebook](demo/kaggle.ipynb) and retain GPU details and raw measurements. CPU measurements do not establish GPU parity or the 3x goal.
 - 14 used the SRS fallback. A live vLLM comparison remains pending on compatible hardware.
 - 15 had no retained KV layers, but strict zero memory growth has not been shown.
-- 17 requires cold-cache timing and release approval. No release has been made.
-- [Documentation issue #31](https://github.com/ahilchatterjee-beep/LLM/issues/31) and [PR #32](https://github.com/ahilchatterjee-beep/LLM/pull/32) reconciled the README histories. [PR #10](https://github.com/ahilchatterjee-beep/LLM/pull/10) remains a separate release decision.
+- 17 awaits final release approval. Later integrations remain on develop.
+- [Documentation issue #31](https://github.com/ahilchatterjee-beep/LLM/issues/31) and [PR #32](https://github.com/ahilchatterjee-beep/LLM/pull/32) reconciled the README histories. [PR #10](https://github.com/ahilchatterjee-beep/LLM/pull/10) was subsequently merged externally at 882cc4d through layer 14. Later releases require approval.

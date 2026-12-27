@@ -162,6 +162,24 @@ and the terminal done event. A token includes token_id and may have empty
 text while Unicode bytes accumulate. A terminal error event replaces
 done if generation fails after the stream starts.
 
+| JSON field | Accepted values | Default |
+|---|---|---|
+| prompt | Nonblank string within the input limits | Required |
+| max_new_tokens | Integer from 1 to 512 | 32 |
+| temperature | Finite number at least zero | 0 |
+| top_p | Number greater than zero and at most one | 1 |
+| seed | Integer from zero through 2^63 − 1, or null | null |
+
+For example, the first token in the recorded France response was
+
+```text
+event: token
+data: {"token_id": 785, "text": "The"}
+```
+
+Each event ends with a blank line. The terminal event carries any
+remaining text. Close the HTTP connection to stop future generation.
+
 ## Limits and cancellation
 
 The service rejects prompts over 16,384 characters or 1,024 templated tokens
