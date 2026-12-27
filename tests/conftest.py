@@ -17,3 +17,11 @@ def reference():
         attn_implementation="eager",
     )
     return Qwen2ForCausalLM(cfg).eval()
+
+
+class TinyTokenizer:
+    def apply_chat_template(self, messages, **kwargs):
+        return (torch.arange(len(messages[0]["content"])) % 60 + 1)[None]
+
+    def decode(self, ids, **kwargs):
+        return "".join(chr(65 + i % 26) for i in ids)
