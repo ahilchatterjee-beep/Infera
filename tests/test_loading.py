@@ -19,6 +19,22 @@ def test_device(monkeypatch):
     assert loading.runtime(Settings("cpu"))[1] == torch.float32
 
 
+@pytest.mark.parametrize("device", ["cpu", "cuda"])
+def test_reduction_policy(monkeypatch, device):
+    policy = SimpleNamespace(allow_fp16_reduced_precision_reduction=True)
+    monkeypatch.setattr(torch.backends.cuda, "matmul", policy)
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    monkeypatch.setattr(loading.constants, "HF_HUB_OFFLINE", False)
+    monkeypatch.setattr(loading.AutoTokenizer, "from_pretrained", MagicMock())
+    factory = MagicMock()
+    monkeypatch.setattr(loading.AutoModelForCausalLM, "from_pretrained", factory)
+    monkeypatch.setattr(loading, "validate", MagicMock())
+    loading.load_reference(Settings(device))
+    assert policy.allow_fp16_reduced_precision_reduction == (device == "cpu")
+    expected = torch.float16 if device == "cuda" else torch.float32
+    assert factory.call_args.kwargs["dtype"] == expected
+
+
 def test_reference(monkeypatch):
     monkeypatch.setattr(loading.constants, "HF_HUB_OFFLINE", False)
     model = Qwen2ForCausalLM(

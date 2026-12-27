@@ -36,6 +36,9 @@ def validate(model, tokenizer):
 
 def load_reference(settings: Settings):
     device, dtype = runtime(settings)
+    if device.type == "cuda":
+        # Avoid FP16 partial reductions changing greedy ties between decode shapes.
+        torch.backends.cuda.matmul.allow_fp16_reduced_precision_reduction = False
     source = MODEL
     if constants.HF_HUB_OFFLINE:
         # A local path prevents tokenizer metadata lookups in offline mode.
