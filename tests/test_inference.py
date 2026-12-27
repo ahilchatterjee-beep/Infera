@@ -1,3 +1,6 @@
+import weakref
+from threading import Event
+
 import pytest
 import torch
 
@@ -6,6 +9,20 @@ from engine.inference import Engine
 from engine.model import Qwen2
 from engine.sampling import Sampling
 from tests.conftest import TinyTokenizer
+
+
+def test_idle_worker_releases_last_request(reference):
+    engine = Engine(Qwen2.from_reference(reference), TinyTokenizer())
+    try:
+        released = Event()
+        request = engine.submit("last", 1)
+        ref = weakref.ref(request, lambda _: released.set())
+        assert len(list(request.tokens())) == 1
+        del request
+        assert released.wait(timeout=2)
+        assert ref() is None
+    finally:
+        engine.close()
 
 
 def test_engine(reference):

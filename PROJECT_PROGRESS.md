@@ -1,6 +1,7 @@
 # Mini LLM inference server
 
-Overall status **IN PROGRESS**. Current layer 17. Completed layers 01, 06–12, 14 (fallback) and 16.
+Overall status **IN PROGRESS**. Layers 01–16 have passed their issue checks.
+Layer 17 awaits release approval. Host RSS growth is documented below.
 Integration follows the rows in order. Each branch starts from validated develop.
 Only approved releases go to main.
 
@@ -20,7 +21,7 @@ Only approved releases go to main.
 | 12 | feature/12-monitoring-and-metrics | 09–11 | COMPLETED | [#24](https://github.com/ahilchatterjee-beep/LLM/issues/24) | [#25](https://github.com/ahilchatterjee-beep/LLM/pull/25) | Health and metrics under load |
 | 13 | feature/13-benchmarking | 12 | COMPLETED | [#26](https://github.com/ahilchatterjee-beep/LLM/issues/26) | [#27](https://github.com/ahilchatterjee-beep/LLM/pull/27) | 1/8/32 clients, three runs each, median CSV and profiling |
 | 14 | feature/14-vllm-comparison | 13 | COMPLETED | [#28](https://github.com/ahilchatterjee-beep/LLM/issues/28) | [#29](https://github.com/ahilchatterjee-beep/LLM/pull/29) | Matched vLLM runs or documented limitation and HF fallback |
-| 15 | feature/15-testing-and-reliability | 09–14 | IMPLEMENTED | [#30](https://github.com/ahilchatterjee-beep/LLM/issues/30) | [#33](https://github.com/ahilchatterjee-beep/LLM/pull/33) | 32 simultaneous and 500 sequential requests with memory checks |
+| 15 | feature/15-testing-and-reliability | 09–14 | COMPLETED | [#30](https://github.com/ahilchatterjee-beep/LLM/issues/30) | [#33](https://github.com/ahilchatterjee-beep/LLM/pull/33) | 32 simultaneous and 500 sequential requests with memory checks |
 | 16 | feature/16-docker-and-ci | 15 | COMPLETED | [#34](https://github.com/ahilchatterjee-beep/LLM/issues/34) | [#35](https://github.com/ahilchatterjee-beep/LLM/pull/35) | Docker smoke test and green CPU CI |
 | 17 | feature/17-documentation-and-release | 01–16 | REVIEW | [#36](https://github.com/ahilchatterjee-beep/LLM/issues/36) | [#37](https://github.com/ahilchatterjee-beep/LLM/pull/37) | Timed clean install, diagram, report, charts and two-minute demo |
 
@@ -83,9 +84,17 @@ Layer 14 measured 148.88 custom vs 343.62 vLLM tokens/s at cap 8,
 with 256 tokens in every trial. Layer 15 completed 500 requests with
 constant sampled CUDA allocation and 1.14 MiB host RSS growth.
 
+## Pre-release investigation (#42 and #30)
+
+The [follow-up](results/t4/follow-up.md) records the FP16 batch-shape
+reproduction, stable CUDA decode groups and idle worker cleanup. All 384
+T4 HTTP responses matched the solo reference. All 56 longer-peer comparisons
+matched. The 2,000-call test retained zero requests at every checkpoint.
+The last 1,000 calls added 48 KiB RSS. Local validation passed Ruff and
+52 CPU tests, including the new request-lifetime and exact-ID checks.
+
 ## Remaining validation
 
-- [#42](https://github.com/ahilchatterjee-beep/LLM/issues/42) tracks 892 vs 894 HTTP token events at cap 32 despite matching direct engine bursts.
 - 15 had no retained KV layers, but strict zero memory growth has not been shown.
 - 17 awaits final release approval. Later integrations remain on develop.
 - [Documentation issue #31](https://github.com/ahilchatterjee-beep/LLM/issues/31) and [PR #32](https://github.com/ahilchatterjee-beep/LLM/pull/32) reconciled the README histories. [PR #10](https://github.com/ahilchatterjee-beep/LLM/pull/10) was subsequently merged externally at 882cc4d through layer 14. Later releases require approval.

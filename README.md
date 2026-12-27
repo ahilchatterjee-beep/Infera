@@ -125,6 +125,20 @@ request. It right-pads inputs, applies row-specific causal masks and absolute
 positions, and projects only the final valid state. KV storage excludes
 padding. Batch assembly temporarily copies cache tensors.
 
+On CUDA, prefill runs independently for each multi-token input. During
+continuous decoding, rows with the same 64-token key-length bucket share
+an eight-row forward pass. Temporary rows fill empty slots. The attention
+mask hides unused keys. This prevents changes in unrelated requests from
+selecting different FP16 matrix dimensions for a given decode step.
+The trade-off is extra work for sparse groups and higher prefill latency.
+The CPU path keeps dynamic shapes.
+
+Run `python -m bench.http_parity --repeats 12 > parity.jsonl` on an idle
+server port (18765). The command starts a local server, compares greedy
+streams against serial requests and fails on changed IDs, stop reasons,
+or inconsistent engine counters. Each run records scheduler snapshots as
+lists of [input tokens, cached tokens] pairs, followed by per-request traces.
+
 ## Scheduler
 
 Producers submit unique request IDs to a bounded FIFO. A single consumer
@@ -162,7 +176,8 @@ curl -N http://127.0.0.1:8000/generate -H 'Content-Type: application/json' \
 POST /generate takes a prompt and optional generation settings. Responses
 are server-sent events with JSON data. Concatenate text from each token
 and the terminal done event. A token includes token_id and may have empty
-text while Unicode bytes accumulate. A terminal error event replaces
+text while Unicode bytes accumulate. The done event includes `finish_reason`
+(`stop` for EOS or `length` for the requested cap). A terminal error event replaces
 done if generation fails after the stream starts.
 
 | JSON field | Accepted values | Default |
@@ -211,7 +226,12 @@ See [measured CPU results and profiling](results/README.md).
 
 ## Comparison
 
-On [one Kaggle T4](results/t4/README.md), the server scaled from 32.19 to
+After the CUDA stability fix, the [32-token T4 rerun](results/t4/follow-up.md)
+reached 23.17, 112.31 and 113.83 tokens/s for 1, 8 and 32 clients.
+The 32-client result is 19.3% below the earlier run at the same cap.
+
+Before the [batch stability fix](results/t4/follow-up.md), on
+[one Kaggle T4](results/t4/README.md) the server scaled from 32.19 to
 148.88 tokens/s with 32 clients at an eight-token cap. vLLM reached 343.62
 tokens/s on the same workload. All trials reported 256 tokens. See the
 report for longer runs, counting differences and a remaining discrepancy.
@@ -246,7 +266,11 @@ With development dependencies installed, run
 `python -m bench.reliability > reliability.csv` for 500 sequential
 in-process API calls. The script checks completion and cache release,
 samples resident memory and records CUDA allocations when available.
-Review [the memory findings](results/README.md#reliability) separately.
+Use `--count 2000` for the extended run. Each checkpoint checks for
+retained request objects, cache layers and queued work. Run it in an
+isolated process because the object census includes all instances.
+See the [T4 follow-up](results/t4/follow-up.md) and
+[earlier CPU findings](results/README.md#reliability).
 
 ## Docker on CPU
 
@@ -276,8 +300,10 @@ Stop the session after collecting results.
 The CPU test suite, real-model checks and container smoke test are recorded
 in [the tracker](PROJECT_PROGRESS.md). The CPU load test reached 1.19x serial
 throughput at 32 clients with a two-token cap. T4 throughput exceeded 3x.
-Host RSS grew by 1.14 MiB over 500 calls. Two 32-client HTTP trials
-emitted 892 tokens versus 894 in the third at a 32-token cap.
+After the [CUDA batching and worker fixes](results/t4/follow-up.md),
+all 384 HTTP responses matched solo IDs at the 32-token cap. Host RSS
+grew during warmup and rose another 48 KiB over calls 1,001–2,000 in
+the worker lifetime test. Strict zero RSS growth remains unverified.
 Full attention uses quadratic prompt memory. Long mixed batches can delay
 ongoing requests during prefill. The service supports one worker and a
 single user prompt per call. Paged caching and a chat-compatible endpoint

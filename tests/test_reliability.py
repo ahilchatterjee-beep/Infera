@@ -18,6 +18,7 @@ def test_500(reference):
     rows = list(csv.DictReader(StringIO(output.getvalue())))
     assert len(rows) == 11 and rows[-1]["requests"] == "500"
     assert all(row["live_cache_layers"] == "0" for row in rows)
+    assert all(row["live_requests"] == "0" for row in rows)
 
 
 def test_32_clients(reference):
