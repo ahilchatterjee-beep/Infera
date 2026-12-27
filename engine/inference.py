@@ -3,7 +3,7 @@
 import logging
 from dataclasses import dataclass, field
 from queue import Queue
-from threading import Lock, Thread
+from threading import Event, Lock, Thread
 from uuid import uuid4
 
 from engine.batching import next_logits
@@ -15,6 +15,10 @@ from engine.sampling import Sampler, Sampling
 from engine.scheduler import Scheduler
 
 
+class PromptTooLong(ValueError):
+    pass
+
+
 @dataclass
 class Request:
     row: object
@@ -24,6 +28,7 @@ class Request:
     cache: KVCache = field(default_factory=KVCache)
     output: Queue = field(default_factory=Queue)
     generated: int = 0
+    cancelled: Event = field(default_factory=Event)
 
     def tokens(self):
         while (item := self.output.get()) is not None:
@@ -49,8 +54,15 @@ class Engine:
         return cls(Qwen2.from_reference(reference), tokenizer, **kwargs)
 
     def submit(self, prompt, limit=32, sampling=None):
+        if len(prompt) > 16384:
+            raise PromptTooLong("Prompt exceeds 16384 characters")
         ids = encode(self.tokenizer, prompt)[0]
-        if limit < 1 or len(ids) + limit > self.model.config.max_position_embeddings:
+        if len(ids) > 1024:
+            raise PromptTooLong("Chat input exceeds 1024 tokens")
+        if (
+            not 1 <= limit <= 512
+            or len(ids) + limit > self.model.config.max_position_embeddings
+        ):
             raise ValueError("Invalid generation length for context window")
         req = Request(ids, limit, Sampler(sampling or Sampling(), self.model.device))
         with self.lock:
@@ -58,6 +70,11 @@ class Engine:
                 raise RuntimeError("Engine closed")
             self.scheduler.submit(req.key, req)
         return req
+
+    def cancel(self, req):
+        req.cancelled.set()
+        if self.scheduler.remove_waiting(req.key) is not None:
+            req.output.put(None)
 
     def close(self):
         with self.lock:
@@ -80,6 +97,9 @@ class Engine:
                 self._finish(req, RuntimeError("Batch inference failed"))
             return
         for req, logits in zip(batch, scores, strict=True):
+            if req.cancelled.is_set():
+                self._finish(req)
+                continue
             try:
                 token = req.sampler(logits)
                 req.generated += 1
@@ -95,7 +115,12 @@ class Engine:
 
     def _run(self):
         while True:
-            batch = [req for _, req in self.scheduler.batch(timeout=0.05)]
+            batch = []
+            for _, req in self.scheduler.batch(timeout=0.05):
+                if req.cancelled.is_set():
+                    self._finish(req)
+                else:
+                    batch.append(req)
             if batch:
                 self._step(batch)
             elif self.closed and self.scheduler.counts() == (0, 0):

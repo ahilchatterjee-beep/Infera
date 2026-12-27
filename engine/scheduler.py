@@ -38,6 +38,10 @@ class Scheduler:
         with self._ready:
             return self._active.pop(key)
 
+    def remove_waiting(self, key):
+        with self._ready:
+            return self._waiting.pop(key, None)
+
     def counts(self):
         with self._ready:
             return len(self._waiting), len(self._active)
