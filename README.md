@@ -182,3 +182,14 @@ With development dependencies installed, run
 in-process API calls. The script checks completion and cache release,
 samples resident memory and records CUDA allocations when available.
 Review [the memory findings](results/README.md#reliability) separately.
+
+## Docker on CPU
+
+```bash
+docker build -t mini-llm .
+docker run --rm -p 127.0.0.1:8000:8000 -v qwen-cache:/home/inference/cache mini-llm
+```
+
+First startup downloads the pinned weights. The named volume preserves
+the cache. CI runs an isolated loopback health and SSE check inside the
+image using a randomly initialized tiny Qwen2. The image runs as UID 10001.
