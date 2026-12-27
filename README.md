@@ -130,3 +130,12 @@ cancelled and generated_tokens excluding EOS. tokens_per_second divides
 emitted tokens by process engine uptime, including idle time.
 mean_ttft_seconds averages time from submission after tokenization to the
 first emitted token, including queue time. It is null before any output.
+
+## Benchmarks
+
+Install `python -m pip install -r requirements-bench.txt`. Run
+`python -m bench.load --limit 32 --csv trials.csv` to start a temporary
+local server and measure it. Add `--url http://127.0.0.1:8000` for an
+existing server. Peak CUDA allocated bytes are available only for the
+in-process GPU run. Plot using `python -m bench.chart trials.csv plot.png "Qwen2"`.
+See [measured CPU results and profiling](results/README.md).
