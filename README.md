@@ -208,7 +208,14 @@ remaining text. Close the HTTP connection to stop future generation.
 
 ## Limits and cancellation
 
-For follow-ups, POST an optional `history` array to `/generate` or `/api/generate`.
+Infera Chat automatically sends recent live exchanges from the current chat
+to the configured server. With local saving enabled, refresh resumes the
+selected chat. New Chat and Playground start without history. Editing or
+regenerating a prompt uses only earlier turns. Replay, failed and interrupted
+responses are excluded. Older messages may remain visible outside the model's
+1,024-token input window.
+
+For API follow-ups, POST an optional `history` array to `/generate` or `/api/generate`.
 Send up to 16 previous exchanges in chronological order, each with nonempty
 `user` and `assistant` strings of up to 16,384 characters each.
 

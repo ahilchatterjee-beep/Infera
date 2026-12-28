@@ -25,7 +25,7 @@ import {
   Trash2,
   WifiOff,
 } from 'lucide-react';
-import { streamGenerate, streamRecordedReplay } from '../api/inferaClient';
+import { chatHistory, streamGenerate, streamRecordedReplay } from '../api/inferaClient';
 import { STARTER_PROMPTS } from '../data/demoTraces';
 import { useInfera } from '../state/store';
 import type { ChatMessage, ResponseStats, TokenEvent } from '../types/infera';
@@ -269,12 +269,15 @@ export function ChatPage() {
     setBackdropActivity('idle');
   };
 
-  const runPrompt = async (promptText: string, reuseConvId?: string) => {
+  const runPrompt = async (promptText: string, replaceAt?: number) => {
     const trimmed = promptText.trim();
-    if (!trimmed || overCharLimit || streamingMsgId) return;
+    if (!trimmed || trimmed.length > 16384 || streamingMsgId) return;
 
-    const convId = reuseConvId || activeConversationId || createConversation();
-    if (reuseConvId === undefined) {
+    const convId = activeConversationId || createConversation();
+    const history = chatHistory(messages, replaceAt);
+    if (replaceAt !== undefined) {
+      truncateFromMessage(convId, messages[replaceAt].id);
+    } else {
       setInput('');
       setConversationDraft(convId, '');
     }
@@ -390,7 +393,7 @@ export function ChatPage() {
     };
 
     if (isLive) {
-      await streamGenerate(apiBase, trimmed, params, controller.signal, callbacks);
+      await streamGenerate(apiBase, trimmed, params, controller.signal, callbacks, history);
     } else {
       await streamRecordedReplay(trimmed, controller.signal, callbacks);
     }
@@ -399,8 +402,7 @@ export function ChatPage() {
   const handleRegenerate = (asstMsgIndex: number) => {
     const prevUser = [...messages.slice(0, asstMsgIndex)].reverse().find((m) => m.role === 'user');
     if (!prevUser) return;
-    truncateFromMessage(activeConversationId, prevUser.id);
-    window.setTimeout(() => void runPrompt(prevUser.content, activeConversationId), 20);
+    void runPrompt(prevUser.content, messages.indexOf(prevUser));
   };
 
   const copyText = async (id: string, text: string) => {
@@ -524,9 +526,8 @@ export function ChatPage() {
                               variant="primary"
                               size="xs"
                               onClick={() => {
-                                truncateFromMessage(activeConversationId, msg.id);
                                 setEditingMsgId(null);
-                                window.setTimeout(() => void runPrompt(editText, activeConversationId), 20);
+                                void runPrompt(editText, idx);
                               }}
                             >
                               Save & Submit
@@ -849,7 +850,9 @@ export function ChatPage() {
           </div>
 
           <p className="text-center text-[10.5px] text-[var(--text-muted)]">
-            Single-prompt API: the model receives only the current prompt (conversation history is stored locally in your browser).
+            {connectionStatus === 'connected'
+              ? 'Recent messages from this chat are sent with each prompt. Start a new chat for a fresh context.'
+              : 'Offline replay uses recorded responses and cannot recall earlier messages.'}
           </p>
         </div>
       </div>
