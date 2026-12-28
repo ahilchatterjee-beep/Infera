@@ -14,6 +14,7 @@ from engine.config import (
     MAX_INPUT_TOKENS,
     MAX_MESSAGE_CHARS,
     MAX_OUTPUT_TOKENS,
+    PREFILL_CHUNK,
 )
 from engine.decoding import encode_recent, stop_ids
 from engine.loading import load_reference
@@ -22,7 +23,6 @@ from engine.model import Qwen2
 from engine.sampling import Sampler, Sampling
 from engine.scheduler import Scheduler
 
-PREFILL_CHUNK = 256
 # Separate long decode rows so short prompts never pad to thousands of keys.
 MIXED_BATCH_CACHE_LIMIT = 1024
 

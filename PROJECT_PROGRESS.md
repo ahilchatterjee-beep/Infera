@@ -1,5 +1,11 @@
 # Mini LLM inference server
 
+## Layer 37 — Request-scoped generation
+
+[#87](https://github.com/ahilchatterjee-beep/LLM/issues/87) on
+feature/37-zerogpu-engine streams custom Qwen2 responses with a private
+KV cache and no persistent worker for on-demand GPUs.
+
 ## Layer 36 — Public demo preparation
 
 [#85](https://github.com/ahilchatterjee-beep/LLM/issues/85) on

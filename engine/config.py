@@ -4,6 +4,7 @@ import logging
 import os
 from dataclasses import dataclass
 
+PREFILL_CHUNK = 256
 MAX_INPUT_TOKENS = 8192
 DEFAULT_OUTPUT_TOKENS = 1024
 MAX_OUTPUT_TOKENS = 4096
