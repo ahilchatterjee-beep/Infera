@@ -101,6 +101,21 @@ def test_engine(reference):
         engine.submit("a")
 
 
+def test_output_budget_respects_model_positions(reference):
+    model = Qwen2.from_reference(reference)
+    model.config.max_position_embeddings = 4096
+    engine = Engine(model, TinyTokenizer())
+    try:
+        for limit in [4097, 1.5, True]:
+            with pytest.raises(ValueError, match="Output limit"):
+                engine.submit("a", limit)
+        with pytest.raises(ValueError, match="context window"):
+            engine.submit("a", 4096)
+        assert engine.submit("a").limit == 1024
+    finally:
+        engine.close()
+
+
 def test_recovery(reference, monkeypatch):
     engine = Engine(Qwen2.from_reference(reference), TinyTokenizer())
     try:

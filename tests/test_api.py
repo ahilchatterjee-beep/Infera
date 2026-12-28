@@ -64,13 +64,32 @@ def test_stream(reference):
             assert client.post("/generate", json=body).status_code == 422
 
 
+def test_long_output_limits(reference, monkeypatch):
+    # Exercise real scheduling and SSE without running thousands of model passes.
+    monkeypatch.setattr("engine.inference.next_logits", lambda *_: [None])
+    monkeypatch.setattr("engine.sampling.Sampler.__call__", lambda *_: 1)
+    engine = Engine(Qwen2.from_reference(reference), TinyTokenizer())
+    with TestClient(create_app(lambda: engine)) as client:
+        for route, options, length in (
+            ("/generate", {}, 1024),
+            ("/api/generate", {"max_new_tokens": 4096}, 4096),
+        ):
+            response = client.post(route, json={"prompt": "a", **options})
+            assert response.text.count("event: token") == length
+            assert response.text.count("event: done") == 1
+            assert '"finish_reason": "length"' in response.text
+        assert engine.scheduler.counts() == (0, 0)
+
+
 def test_stop_reason(reference, monkeypatch):
     model = Qwen2.from_reference(reference)
     model.generation_config.eos_token_id = 2
     tokens = iter([1, 2])
     monkeypatch.setattr("engine.sampling.Sampler.__call__", lambda *_: next(tokens))
     with TestClient(create_app(lambda: Engine(model, TinyTokenizer()))) as client:
-        response = client.post("/generate", json={"prompt": "a", "max_new_tokens": 2})
+        response = client.post(
+            "/generate", json={"prompt": "a", "max_new_tokens": 4096}
+        )
         assert response.text.count("event: token") == 1
         assert '"finish_reason": "stop"' in response.text
 
