@@ -8,6 +8,7 @@
     "test": "node --test tests/client.test.mjs",
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:public": "tsc -b && node scripts/build-public.mjs",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview"
   },

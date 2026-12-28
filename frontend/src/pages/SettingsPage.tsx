@@ -11,7 +11,7 @@ import {
   SlidersHorizontal,
   Wifi,
 } from 'lucide-react';
-import { checkHealth, resolveApiBase } from '../api/inferaClient';
+import { checkHealth, publicOrigin, resolveApiBase } from '../api/inferaClient';
 import { DEFAULT_OUTPUT_TOKENS, MAX_OUTPUT_TOKENS } from '../api/contextLimits';
 import { GENERATION_PRESETS, useInfera } from '../state/store';
 import type { Conversation, GenerationPresetId, NavSection, ThemeMode } from '../types/infera';
@@ -309,7 +309,8 @@ export function SettingsPage() {
 
         {tab === 'connection' && (
           <Card className="space-y-4">
-            {nonLocal && (
+            {publicOrigin && <p className="text-sm">Shared inference API · {publicOrigin}</p>}
+            {!publicOrigin && nonLocal && (
               <div className="flex items-start gap-2.5 rounded-[10px] border border-[rgba(251,191,36,0.4)] bg-[var(--warning-soft)] p-3 text-xs text-[var(--warning)]">
                 <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5" />
                 <span>
@@ -318,14 +319,14 @@ export function SettingsPage() {
               </div>
             )}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
+              {!publicOrigin && <div>
                 <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">Backend Base URL</label>
                 <Input
                   value={settings.backendUrl}
                   onChange={(e) => updateSettings({ backendUrl: e.target.value })}
                   className="font-mono"
                 />
-              </div>
+              </div>}
               <div>
                 <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">Request Timeout (ms)</label>
                 <Input
@@ -338,12 +339,12 @@ export function SettingsPage() {
                 />
               </div>
             </div>
-            <Switch
+            {!publicOrigin && <Switch
               checked={settings.useDevProxy}
               onChange={(v) => updateSettings({ useDevProxy: v })}
               label="Use same-origin API (/api)"
               description="Uses the server hosting Infera or the local Vite proxy. Turn off to use the custom backend URL."
-            />
+            />}
             <Switch
               checked={settings.autoReconnect}
               onChange={(v) => updateSettings({ autoReconnect: v })}
@@ -458,14 +459,14 @@ export function SettingsPage() {
               >
                 GitHub Repository <ExternalLink className="h-3.5 w-3.5" />
               </a>
-              <a
+              {!publicOrigin && <a
                 href={settings.useDevProxy ? '/docs' : `${resolveApiBase(settings.backendUrl, false)}/docs`}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1.5 rounded-[8px] border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               >
                 Local FastAPI Docs <ExternalLink className="h-3.5 w-3.5" />
-              </a>
+              </a>}
             </div>
           </Card>
         )}

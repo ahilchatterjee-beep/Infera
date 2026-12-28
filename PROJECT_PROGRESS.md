@@ -1,5 +1,12 @@
 # Mini LLM inference server
 
+## Layer 36 — Public demo preparation
+
+[#85](https://github.com/ahilchatterjee-beep/LLM/issues/85) on
+`feature/36-free-demo-hosting` adds a static UI build and an example
+[deployment configuration](deploy/README.md). Account verification,
+ARM validation and live deployment remain separate steps.
+
 ## Layer 35 — Faster CPU chat
 
 [#81](https://github.com/ahilchatterjee-beep/LLM/issues/81) on

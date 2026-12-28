@@ -26,7 +26,7 @@ import {
   Trash2,
   WifiOff,
 } from 'lucide-react';
-import { chatHistory, streamGenerate, streamRecordedReplay } from '../api/inferaClient';
+import { chatHistory, publicOrigin, streamGenerate, streamRecordedReplay } from '../api/inferaClient';
 import { STARTER_PROMPTS } from '../data/demoTraces';
 import { useInfera } from '../state/store';
 import type { ChatMessage, ResponseStats, TokenEvent } from '../types/infera';
@@ -858,6 +858,7 @@ export function ChatPage() {
           </div>
 
           <p className="text-center text-[10.5px] text-[var(--text-muted)]">
+            {publicOrigin && 'Public demo · Prompts and recent turns go to a shared server. Avoid sensitive information. '}
             {connectionStatus === 'connected'
               ? contextEstimate >= INPUT_TOKENS && historyEstimate > 0
                 ? 'Older exchanges may fall outside the context window. They stay visible in this chat.'
