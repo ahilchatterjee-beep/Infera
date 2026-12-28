@@ -208,6 +208,18 @@ remaining text. Close the HTTP connection to stop future generation.
 
 ## Limits and cancellation
 
+For follow-ups, POST an optional `history` array to `/generate` or `/api/generate`.
+Send up to 16 previous exchanges in chronological order, each with nonempty
+`user` and `assistant` strings of up to 16,384 characters each.
+
+```json
+{"history":[{"user":"My dog is Pip.","assistant":"Hello Pip!"}],"prompt":"What is my dog's name?"}
+```
+
+The server keeps no chat session. It formats each turn with the model's role
+markers and drops the oldest whole exchanges until the input fits. The
+current prompt is never trimmed. Omit history for an independent request.
+
 The service rejects prompts over 16,384 characters or 1,024 templated tokens
 with HTTP 413. Output limits range from 1 through 512 tokens. Invalid fields
 return 422. A full waiting queue returns 429. Defaults allow 64 waiting and

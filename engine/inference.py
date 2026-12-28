@@ -9,7 +9,7 @@ from uuid import uuid4
 
 from engine.batching import next_logits
 from engine.cache import KVCache
-from engine.decoding import encode, stop_ids
+from engine.decoding import encode_recent, stop_ids
 from engine.loading import load_reference
 from engine.metrics import Metrics
 from engine.model import Qwen2
@@ -58,10 +58,11 @@ class Engine:
         reference, tokenizer = load_reference(settings)
         return cls(Qwen2.from_reference(reference), tokenizer, **kwargs)
 
-    def submit(self, prompt, limit=32, sampling=None):
+    def submit(self, prompt, limit=32, sampling=None, *, history=()):
         if len(prompt) > 16384:
             raise PromptTooLong("Prompt exceeds 16384 characters")
-        ids = encode(self.tokenizer, prompt)[0]
+        budget = min(1024, self.model.config.max_position_embeddings - limit)
+        ids = encode_recent(self.tokenizer, prompt, history, budget)
         if len(ids) > 1024:
             raise PromptTooLong("Chat input exceeds 1024 tokens")
         if (

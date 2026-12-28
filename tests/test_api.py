@@ -8,6 +8,40 @@ from server.app import create_app
 from tests.conftest import TinyTokenizer
 
 
+def test_history_is_request_local(reference):
+    tokenizer = TinyTokenizer()
+    seen = []
+    original = tokenizer.apply_chat_template
+
+    def record(messages, **kwargs):
+        seen.append(messages)
+        return original(messages, **kwargs)
+
+    tokenizer.apply_chat_template = record
+    app = create_app(lambda: Engine(Qwen2.from_reference(reference), tokenizer))
+    turn = {"user": "My dog is Pip", "assistant": "Hello Pip"}
+    body = {"prompt": "His name?", "max_new_tokens": 1}
+    with TestClient(app) as client:
+        r = client.post("/api/generate", json={**body, "history": [turn]})
+        assert "event: done" in r.text
+        current = {"role": "user", "content": body["prompt"]}
+        assert seen[-1] == [
+            {"role": "user", "content": turn["user"]},
+            {"role": "assistant", "content": turn["assistant"]},
+            current,
+        ]
+        assert client.post("/generate", json=body).status_code == 200
+        assert seen[-1] == [current]
+        for bad in [
+            [turn] * 17,
+            [{"user": "a"}],
+            [dict(turn, assistant=" ")],
+            [dict(turn, system="override")],
+        ]:
+            r = client.post("/generate", json={**body, "history": bad})
+            assert r.status_code == 422
+
+
 def test_stream(reference):
     app = create_app(lambda: Engine(Qwen2.from_reference(reference), TinyTokenizer()))
     with TestClient(app) as client:
