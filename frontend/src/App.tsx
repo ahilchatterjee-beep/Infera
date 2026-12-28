@@ -6,6 +6,7 @@ import { TopBar } from './components/layout/TopBar';
 import { Card, DataSourceBadge } from './components/ui';
 import { ChatPage } from './pages/ChatPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { EngineVizPage } from './pages/EngineVizPage';
 import { PlaygroundPage } from './pages/PlaygroundPage';
 import { InferaProvider, useInfera } from './state/store';
 
@@ -37,7 +38,7 @@ function InferaShell() {
       case 'dashboard':
         return <DashboardPage />;
       case 'engine':
-        return <PlaceholderSection title="Engine Visualization" issue="feature/23-infera-engine-viz · #52" />;
+        return <EngineVizPage />;
       case 'benchmarks':
         return <PlaceholderSection title="Benchmarks & Comparisons" issue="feature/24-infera-benchmarks-and-tokens · #53" />;
       case 'tokens':
