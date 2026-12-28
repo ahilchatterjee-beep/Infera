@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { INPUT_TOKENS, MESSAGE_CHARS, charLabel, inputLabel } from '../api/contextLimits';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
@@ -252,9 +253,13 @@ export function ChatPage() {
   };
 
   const estimatedInputTokens = estimateTokens(input);
-  const nearCharLimit = input.length > 14000;
-  const overCharLimit = input.length > 16384;
-  const nearTokenLimit = estimatedInputTokens > 900;
+  const nearCharLimit = input.length > MESSAGE_CHARS * 0.9;
+  const overCharLimit = input.length > MESSAGE_CHARS;
+  const nearTokenLimit = estimatedInputTokens > INPUT_TOKENS * 0.9;
+  const historyEstimate = useMemo(() => chatHistory(activeConversation?.messages ?? [])
+    .reduce((total, turn) => total + estimateTokens(turn.user) + estimateTokens(turn.assistant), 0),
+    [activeConversation?.messages]);
+  const contextEstimate = estimatedInputTokens + historyEstimate;
 
   const stopGeneration = () => {
     if (abortRef.current) {
@@ -271,7 +276,7 @@ export function ChatPage() {
 
   const runPrompt = async (promptText: string, replaceAt?: number) => {
     const trimmed = promptText.trim();
-    if (!trimmed || trimmed.length > 16384 || streamingMsgId) return;
+    if (!trimmed || trimmed.length > MESSAGE_CHARS || streamingMsgId) return;
 
     const convId = activeConversationId || createConversation();
     const history = chatHistory(messages, replaceAt);
@@ -772,8 +777,8 @@ export function ChatPage() {
               <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
               <span>
                 {overCharLimit
-                  ? `Prompt exceeds server limit (${formatNumber(input.length)} / 16,384 chars). Shorten input to send.`
-                  : `Approaching input limit (~${estimatedInputTokens} / 1,024 estimated tokens · ${formatNumber(input.length)} / 16,384 chars).`}
+                  ? `Prompt exceeds server limit (${formatNumber(input.length)} / ${charLabel} chars). Shorten input to send.`
+                  : `Prompt near or above the input limit (~${formatNumber(estimatedInputTokens)} / ${inputLabel} tokens · ${formatNumber(input.length)} / ${charLabel} chars).`}
               </span>
             </div>
           )}
@@ -809,7 +814,9 @@ export function ChatPage() {
                   <span className="font-mono text-[var(--text-muted)]">· {params.max_new_tokens}t</span>
                 </button>
                 <span className="hidden sm:inline font-mono text-[10.5px] tabular-nums text-[var(--text-muted)]">
-                  ~{estimatedInputTokens}/1024 tok
+                  <span title="Estimated text tokens before formatting and history trimming">
+                    ~{formatNumber(contextEstimate)}/{inputLabel} tok
+                  </span>
                 </span>
                 {input && !streamingMsgId && (
                   <button
@@ -851,7 +858,9 @@ export function ChatPage() {
 
           <p className="text-center text-[10.5px] text-[var(--text-muted)]">
             {connectionStatus === 'connected'
-              ? 'Recent messages from this chat are sent with each prompt. Start a new chat for a fresh context.'
+              ? contextEstimate >= INPUT_TOKENS && historyEstimate > 0
+                ? 'Older exchanges may fall outside the context window. They stay visible in this chat.'
+                : `Your prompt and recent chat history share ${inputLabel} input tokens. Older exchanges drop out as needed.`
               : 'Offline replay uses recorded responses and cannot recall earlier messages.'}
           </p>
         </div>

@@ -2,6 +2,7 @@ import { Activity, Command, Menu, Moon, SlidersHorizontal, Sun } from 'lucide-re
 import { useInfera } from '../../state/store';
 import type { NavSection } from '../../types/infera';
 import { formatNumber } from '../../utils/format';
+import { inputLabel } from '../../api/contextLimits';
 import { Badge, Button, DataSourceBadge, DeviceBadge, Modal } from '../ui';
 
 const SECTION_LABELS: Record<NavSection, string> = {
@@ -74,7 +75,7 @@ export function TopBar() {
               <span className="hidden xl:inline font-mono text-[10.5px] text-[var(--text-muted)] tabular-nums">
                 {isLive && serverMetrics
                   ? `${formatNumber(serverMetrics.tokens_per_second, 1)} tok/s · Q ${serverMetrics.queue_length}/64 · Active ${serverMetrics.active_requests}/8`
-                  : '1,024 input tokens · 8 active / 64 queue cap'}
+                  : `${inputLabel} input tokens · 8 active / 64 queue cap`}
               </span>
             </div>
           </div>
@@ -150,7 +151,7 @@ export function TopBar() {
           </div>
           <div className="flex items-center justify-between border-b border-[var(--border)] pb-2">
             <span className="text-[var(--text-muted)]">Context & Limits</span>
-            <span className="font-mono tabular-nums text-[var(--text-primary)]">1,024 in / 512 out</span>
+            <span className="font-mono tabular-nums text-[var(--text-primary)]">{inputLabel} in / 512 out</span>
           </div>
           <div className="flex items-center justify-between border-b border-[var(--border)] pb-2">
             <span className="text-[var(--text-muted)]">Batch / Queue Capacity</span>

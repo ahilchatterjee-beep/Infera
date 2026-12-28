@@ -1,5 +1,13 @@
 # Mini LLM inference server
 
+## Layer 31 — Infera context limits
+
+[#73](https://github.com/ahilchatterjee-beep/LLM/issues/73) on
+`feature/31-infera-context` raises the browser history cap to 128 exchanges.
+The composer estimates prompt and history text before server trimming.
+Local CPU validation included first-turn recall across 21 pairs (1,471
+templated tokens) and a separate completed 8,192-token request.
+
 ## Layer 30 — Longer conversation context
 
 [#72](https://github.com/ahilchatterjee-beep/LLM/issues/72) on

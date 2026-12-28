@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { INPUT_TOKENS, charLabel, inputLabel } from '../api/contextLimits';
 import {
   Cpu,
   Layers,
@@ -60,8 +61,8 @@ interface PipelineNode {
 }
 
 const PIPELINE_NODES: PipelineNode[] = [
-  { id: 'prompt', label: 'User Prompt', module: 'server/app.py', input: 'HTTP JSON', output: 'str (<=16,384 chars)', shape: 'text', desc: 'POST /generate validates prompt, max_new_tokens (1–512), temperature (>=0), top_p ((0,1]), and seed.', x: 60, y: 140 },
-  { id: 'tokenizer', label: 'HF Tokenizer', module: 'engine/decoding.py', input: 'str', output: 'input_ids (<=1,024 tok)', shape: '[1, prompt_len]', desc: 'Wraps prompt via apply_chat_template with generation prompt token header.', x: 225, y: 140 },
+  { id: 'prompt', label: 'User Prompt', module: 'server/app.py', input: 'HTTP JSON', output: `str (<=${charLabel} chars)`, shape: 'text', desc: 'POST /generate validates prompt, history, max_new_tokens (1–512), temperature (>=0), top_p ((0,1]), and seed.', x: 60, y: 140 },
+  { id: 'tokenizer', label: 'HF Tokenizer', module: 'engine/decoding.py', input: 'prompt + history', output: `input_ids (<=${inputLabel} tok)`, shape: '[1, prompt_len]', desc: 'Applies the chat template and retains recent whole exchanges that fit alongside the prompt.', x: 225, y: 140 },
   { id: 'scheduler', label: 'FIFO Scheduler', module: 'engine/scheduler.py', input: 'Request', output: 'Active batch (<=8)', shape: 'queue cap 64', desc: 'Thread-safe OrderedDict FIFO. Evicts finished rows immediately and admits waiting requests on next iteration.', x: 390, y: 140 },
   { id: 'batch', label: 'Batch Formation', module: 'engine/batching.py', input: 'rows + caches', output: 'padded ids, pos, mask', shape: 'CUDA: 8-row / 64-key bucket', desc: 'Right-pads inputs without storing padding in KV caches. On CUDA, prefill runs solo and decode pads to 8 rows for FP16 tie stability.', x: 555, y: 140 },
   { id: 'embed', label: 'Token Embedding', module: 'engine/model.py', input: 'input_ids', output: 'hidden states', shape: '[B, L, hidden_size]', desc: 'Lookup embedding matrix tied with lm_head when tie_word_embeddings is enabled.', x: 720, y: 140 },
@@ -774,7 +775,7 @@ export function EngineVizPage() {
                 .filter((s) => s.reqId !== null)
                 .map((s) => {
                   const seqLen = s.promptLen + s.generated;
-                  const maxWindow = 1024 + 512;
+                  const maxWindow = INPUT_TOKENS + 512;
                   const promptPct = (s.promptLen / maxWindow) * 100;
                   const genPct = (s.generated / maxWindow) * 100;
                   return (

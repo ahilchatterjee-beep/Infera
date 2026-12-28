@@ -15,6 +15,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { streamGenerate, streamRecordedReplay } from '../api/inferaClient';
+import { inputLabel } from '../api/contextLimits';
 import { RECORDED_RUNS } from '../data/demoTraces';
 import { useInfera } from '../state/store';
 import type { PlaygroundExperiment, ResponseStats, TokenEvent } from '../types/infera';
@@ -352,7 +353,7 @@ while (true) {
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[var(--text-muted)] tabular-nums">
-              <span>{prompt.length} chars · ~{estimateTokens(prompt)} est. tokens (max 1,024)</span>
+              <span>{prompt.length} chars · ~{estimateTokens(prompt)} est. tokens (max {inputLabel})</span>
               <button
                 type="button"
                 onClick={() => void navigator.clipboard.writeText(prompt).then(() => pushToast('Prompt copied', 'success'))}

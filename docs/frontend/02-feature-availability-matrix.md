@@ -12,7 +12,7 @@
 | Partial Unicode empty-text buffering | Existing Backend + Frontend | Handled seamlessly in `inferaClient.ts` |
 | Server health check | Existing Backend | `GET /health` → `{"status": "ok"}` or `503` |
 | Aggregate request counters & lifetime tok/s | Existing Backend | `GET /metrics` |
-| Conversation history & search | Frontend Only | `localStorage` (`infera.state.v1`) |
+| Conversation history & search | Browser storage and live context | Search stays local. Chat sends up to 128 recent live exchanges. The server keeps the newest whole exchanges that fit. |
 | Pin, rename, duplicate, export, import chats | Frontend Only | Browser JSON export/import |
 | Markdown, GFM tables, KaTeX math, code copy | Frontend Only | `react-markdown`, `remark-math`, `rehype-katex`, `CodeBlock` |
 | Browser-measured TTFT & throughput | Frontend Only | Explicitly labeled as client-observed latency |
@@ -38,7 +38,7 @@
 
 ## 3. Verified Error Handling
 
-- `413` → Friendly prompt-limit warning (`16,384` chars / `1,024` tokens)
+- `413` → Friendly prompt-limit warning (`32,768` chars / `8,192` tokens)
 - `422` → Inline generation parameter rejection notice
 - `429` → Waiting queue full (`64` capacity) message with retry guidance
 - `503` → Inference worker unavailable banner

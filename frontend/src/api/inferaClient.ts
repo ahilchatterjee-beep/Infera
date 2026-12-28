@@ -1,12 +1,13 @@
 import type { ChatMessage, GenerationParams, ServerMetrics, TokenEvent } from '../types/infera';
 import { RECORDED_RUNS } from '../data/demoTraces';
+import { HISTORY_TURNS, MESSAGE_CHARS, charLabel, inputLabel } from './contextLimits';
 
 type Turn = { user: string; assistant: string };
 
 // Only send complete live pairs before the prompt being submitted or replaced.
 export function chatHistory(messages: ChatMessage[], end = messages.length): Turn[] {
   const turns: Turn[] = [];
-  for (let i = end - 1; i > 0 && turns.length < 16; i--) {
+  for (let i = end - 1; i > 0 && turns.length < HISTORY_TURNS; i--) {
     const reply = messages[i];
     const question = messages[i - 1];
     if (reply.role !== 'assistant' || question.role !== 'user' ||
@@ -15,7 +16,7 @@ export function chatHistory(messages: ChatMessage[], end = messages.length): Tur
     const user = question.content.trim();
     const assistant = reply.content.trim();
     if (!user || !assistant) continue;
-    if (user.length > 16384 || assistant.length > 16384) break;
+    if (user.length > MESSAGE_CHARS || assistant.length > MESSAGE_CHARS) break;
     turns.push({ user, assistant });
   }
   return turns.reverse();
@@ -134,7 +135,7 @@ export async function streamGenerate(
     const payload = await res.json().catch(() => null);
     const detail = payload?.detail ? String(payload.detail) : `HTTP ${res.status} ${res.statusText}`;
     if (res.status === 413) {
-      callbacks.onError('Prompt exceeds server limit (16,384 characters or 1,024 tokens).', detail);
+      callbacks.onError(`Shorten this prompt to fit ${charLabel} characters and ${inputLabel} tokens including formatting.`, detail);
     } else if (res.status === 429) {
       callbacks.onError('Waiting queue is full (default capacity: 64 requests). Retry shortly.', detail);
     } else if (res.status === 422) {

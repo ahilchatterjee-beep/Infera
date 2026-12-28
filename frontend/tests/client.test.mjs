@@ -11,9 +11,9 @@ after(() => vite.close());
 const client = await vite.ssrLoadModule('/src/api/inferaClient.ts');
 const params = { temperature: 0, top_p: 1, max_new_tokens: 12, seed: null };
 
-async function generate(base, history) {
+async function generate(base, history, prompt = 'What is the capital of Italy?') {
   const tokens = [], errors = [], results = [];
-  await client.streamGenerate(base, 'What is the capital of Italy?', params,
+  await client.streamGenerate(base, prompt, params,
     new AbortController().signal, {
       onToken: ev => tokens.push(ev),
       onError: msg => errors.push(msg),
@@ -39,11 +39,19 @@ test('only finished live pairs before the edited or regenerated prompt are inclu
   assert.deepEqual(client.chatHistory([]), []);
 });
 
-test('only the newest 16 exchanges are sent and independent requests omit history', async t => {
-  const turns = client.chatHistory(Array.from({ length: 18 }, (_, i) => pair(i)).flat());
-  assert.equal(turns.length, 16);
+test('long messages and conversations reach the new limits', () => {
+  const messages = pair(1);
+  messages[0].content = 'a'.repeat(32768);
+  assert.equal(client.chatHistory(messages)[0].user.length, 32768);
+  messages[0].content += 'x';
+  assert.deepEqual(client.chatHistory(messages), []);
+});
+
+test('only the newest 128 exchanges are sent and independent requests omit history', async t => {
+  const turns = client.chatHistory(Array.from({ length: 130 }, (_, i) => pair(i)).flat());
+  assert.equal(turns.length, 128);
   assert.equal(turns[0].user, 'q2');
-  assert.equal(turns.at(-1).assistant, 'a17');
+  assert.equal(turns.at(-1).assistant, 'a129');
   const bodies = [];
   t.mock.method(globalThis, 'fetch', async (_, init) => {
     bodies.push(JSON.parse(init.body));
@@ -81,6 +89,23 @@ for (const complete of [true, false]) {
 }
 
 const origin = process.env.INFERA_TEST_ORIGIN;
+test('live Qwen recalls a fact beyond the original context', { skip: !origin }, async () => {
+  const messages = pair(0);
+  messages[0].content = 'My dog is named Maple. Please remember her name.';
+  messages[1].content = "Your dog's name is Maple.";
+  for (let i = 1; i <= 20; i++) {
+    const [user, assistant] = pair(i);
+    user.content = `Read log entry ${i} and reply OK. ` +
+      'The library has a quiet reading room with books and chairs. '.repeat(4);
+    assistant.content = 'OK.';
+    messages.push(user, assistant);
+  }
+  const { errors, results } = await generate(new URL('/api', origin).href,
+    client.chatHistory(messages), "What is my dog's name? Reply with just her name.");
+  assert.deepEqual(errors, []);
+  assert.match(results[0].text, /Maple/i);
+});
+
 test('live server streams a real response and updates counters', { skip: !origin }, async () => {
   const base = new URL('/api', origin).href;
   const before = await (await fetch(base + '/metrics')).json();
