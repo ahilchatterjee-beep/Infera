@@ -11,21 +11,21 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
-from engine.config import Settings
+from engine.config import MAX_HISTORY_TURNS, MAX_MESSAGE_CHARS, Settings
 from engine.inference import Engine, PromptTooLong
 from engine.sampling import Sampling
 
 
 class Turn(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, str_strip_whitespace=True)
-    user: str = Field(min_length=1, max_length=16384)
-    assistant: str = Field(min_length=1, max_length=16384)
+    user: str = Field(min_length=1, max_length=MAX_MESSAGE_CHARS)
+    assistant: str = Field(min_length=1, max_length=MAX_MESSAGE_CHARS)
 
 
 class Generate(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False, strict=True)
     prompt: str = Field(min_length=1)
-    history: list[Turn] = Field(default_factory=list, max_length=16)
+    history: list[Turn] = Field(default_factory=list, max_length=MAX_HISTORY_TURNS)
     max_new_tokens: int = Field(default=32, ge=1, le=512)
     temperature: float = Field(default=0, ge=0)
     top_p: float = Field(default=1, gt=0, le=1)

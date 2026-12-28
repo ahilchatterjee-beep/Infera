@@ -48,3 +48,8 @@ def test_history_budget():
     history = [("old", "reply"), ("b", "c"), ("d", "e")]
     for budget, expected in [(5, "bcdef"), (4, "def"), (2, "f"), (1, "f")]:
         assert encode_recent(Tokenizer(), "f", history, budget) == expected
+    many = [("x", "y")] * 128
+    for count in range(129):
+        assert (
+            encode_recent(Tokenizer(), "z", many, 2 * count + 1) == "xy" * count + "z"
+        )

@@ -1,4 +1,4 @@
-"""One model worker advances all requests, one token per iteration."""
+"""One model worker advances each request by a prefill chunk or decode token."""
 
 import logging
 from dataclasses import dataclass, field
@@ -9,12 +9,17 @@ from uuid import uuid4
 
 from engine.batching import next_logits
 from engine.cache import KVCache
+from engine.config import MAX_INPUT_TOKENS, MAX_MESSAGE_CHARS
 from engine.decoding import encode_recent, stop_ids
 from engine.loading import load_reference
 from engine.metrics import Metrics
 from engine.model import Qwen2
 from engine.sampling import Sampler, Sampling
 from engine.scheduler import Scheduler
+
+PREFILL_CHUNK = 256
+# Separate long decode rows so short prompts never pad to thousands of keys.
+MIXED_BATCH_CACHE_LIMIT = 1024
 
 
 class PromptTooLong(ValueError):
@@ -59,12 +64,14 @@ class Engine:
         return cls(Qwen2.from_reference(reference), tokenizer, **kwargs)
 
     def submit(self, prompt, limit=32, sampling=None, *, history=()):
-        if len(prompt) > 16384:
-            raise PromptTooLong("Prompt exceeds 16384 characters")
-        budget = min(1024, self.model.config.max_position_embeddings - limit)
+        if len(prompt) > MAX_MESSAGE_CHARS:
+            raise PromptTooLong(f"Prompt exceeds {MAX_MESSAGE_CHARS} characters")
+        budget = min(
+            MAX_INPUT_TOKENS, self.model.config.max_position_embeddings - limit
+        )
         ids = encode_recent(self.tokenizer, prompt, history, budget)
-        if len(ids) > 1024:
-            raise PromptTooLong("Chat input exceeds 1024 tokens")
+        if len(ids) > MAX_INPUT_TOKENS:
+            raise PromptTooLong(f"Chat input exceeds {MAX_INPUT_TOKENS} tokens")
         if (
             not 1 <= limit <= 512
             or len(ids) + limit > self.model.config.max_position_embeddings
@@ -100,7 +107,9 @@ class Engine:
     def _step(self, batch):
         try:
             scores = next_logits(
-                self.model, [r.row for r in batch], [r.cache for r in batch]
+                self.model,
+                [r.row[:PREFILL_CHUNK] for r in batch],
+                [r.cache for r in batch],
             )
         except Exception:
             logging.exception("Batch inference failed")
@@ -110,6 +119,10 @@ class Engine:
         for req, logits in zip(batch, scores, strict=True):
             if req.cancelled.is_set():
                 self._finish(req)
+                continue
+            if req.row.numel() > PREFILL_CHUNK:
+                # The prefix is cached. Sample only after the final input chunk.
+                req.row = req.row[PREFILL_CHUNK:]
                 continue
             try:
                 token = req.sampler(logits)
@@ -129,13 +142,23 @@ class Engine:
     def _iteration(self):
         # Keep all request references in this frame, including the loop variable.
         batch = []
+        long_decodes = []
         for _, req in self.scheduler.batch(timeout=0.05):
             if req.cancelled.is_set():
                 self._finish(req)
+            elif req.generated == 0 and (
+                req.row.numel() > PREFILL_CHUNK or req.cache.length
+            ):
+                # Avoid padding every peer to the longest attention matrix.
+                self._step([req])
+            elif req.cache.length > MIXED_BATCH_CACHE_LIMIT:
+                long_decodes.append(req)
             else:
                 batch.append(req)
         if batch:
             self._step(batch)
+        if long_decodes:
+            self._step(long_decodes)
 
     def _run(self):
         while True:
