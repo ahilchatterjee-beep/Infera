@@ -1,5 +1,7 @@
 """Single-request generation for hosts that allocate a GPU per function call."""
 
+import json
+
 from engine.batching import next_logits
 from engine.cache import KVCache
 from engine.config import (
@@ -57,3 +59,16 @@ def stream_tokens(model, tokenizer, prompt, history=(), *, limit=256, sampling=N
             row = row.new_tensor([token])
     finally:
         cache.clear()
+
+
+def web_duration(request: str) -> int:
+    """Reserve GPU seconds by output budget, with extra prefill time for long chats."""
+    try:
+        limit = json.loads(request)["max_new_tokens"]
+    except (ValueError, TypeError, KeyError):
+        return 10
+    if type(limit) is not int or not 1 <= limit <= 512:
+        return 10
+    # Allow 10 seconds of overhead plus one second per 12 decode steps.
+    prefill = min(7, len(request) // 4096)
+    return min(60, 10 + prefill + (limit + 11) // 12)

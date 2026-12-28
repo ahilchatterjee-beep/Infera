@@ -62,3 +62,12 @@ def test_stream_incomplete_unicode(reference, monkeypatch):
         tok, "decode", lambda ids, **kw: "\ufffd" if len(ids) == 1 else "🌐"
     )
     assert [s for _, s in chat.stream_tokens(model, tok, "hi", limit=2)] == ["", "🌐"]
+
+
+def test_web_duration():
+    assert chat.web_duration('{"max_new_tokens": 32}') == 13
+    assert chat.web_duration('{"max_new_tokens": 128}') == 21
+    assert chat.web_duration('{"max_new_tokens": 512}') == 53
+    assert chat.web_duration('{"max_new_tokens": 512}' + " " * 40000) == 60
+    for bad in ("invalid", "{}", "null", '{"max_new_tokens": 9999}'):
+        assert chat.web_duration(bad) == 10
