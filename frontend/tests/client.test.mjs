@@ -9,11 +9,12 @@ const vite = await createServer({
 });
 after(() => vite.close());
 const client = await vite.ssrLoadModule('/src/api/inferaClient.ts');
+const limits = await vite.ssrLoadModule('/src/api/contextLimits.ts');
 const params = { temperature: 0, top_p: 1, max_new_tokens: 12, seed: null };
 
-async function generate(base, history, prompt = 'What is the capital of Italy?') {
+async function generate(base, history, prompt = 'What is the capital of Italy?', options = params) {
   const tokens = [], errors = [], results = [];
-  await client.streamGenerate(base, prompt, params,
+  await client.streamGenerate(base, prompt, options,
     new AbortController().signal, {
       onToken: ev => tokens.push(ev),
       onError: msg => errors.push(msg),
@@ -21,6 +22,31 @@ async function generate(base, history, prompt = 'What is the capital of Italy?')
     }, history);
   return { tokens, errors, results };
 }
+
+test('the legacy output default upgrades once and custom choices survive', () => {
+  assert.equal(limits.savedOutputLimit(), 1024);
+  assert.equal(limits.savedOutputLimit(32), 1024);
+  assert.equal(limits.savedOutputLimit(32, true), 32);
+  assert.equal(limits.savedOutputLimit(128), 128);
+  assert.equal(limits.savedOutputLimit(4096, true), 4096);
+});
+
+test('the client requests and consumes a full 4096-token response', async t => {
+  let requested;
+  t.mock.method(globalThis, 'fetch', async (_, init) => {
+    requested = JSON.parse(init.body).max_new_tokens;
+    const stream = 'event: token\ndata: {"token_id":7,"text":"a"}\n\n'.repeat(4096) +
+      'event: done\ndata: {"text":"","finish_reason":"length"}\n\n';
+    return new Response(stream, { headers: { 'Content-Type': 'text/event-stream' } });
+  });
+  const { results, tokens, errors } = await generate('/api', [], 'long reply',
+    { ...params, max_new_tokens: limits.MAX_OUTPUT_TOKENS });
+  assert.equal(requested, 4096);
+  assert.deepEqual(errors, []);
+  assert.equal(tokens.length, 4096);
+  assert.equal(results[0].text.length, 4096);
+  assert.equal(results[0].finishReason, 'length');
+});
 
 function pair(number, status = 'completed', source = 'live-browser') {
   return [

@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronUp, Cpu, Dice5, Lock, RotateCcw, Save, SlidersHorizontal, Trash2, Unlock, X } from 'lucide-react';
 import { GENERATION_PRESETS, useInfera } from '../../state/store';
+import { DEFAULT_OUTPUT_TOKENS, MAX_OUTPUT_TOKENS } from '../../api/contextLimits';
 import type { GenerationPresetId } from '../../types/infera';
 import { cn } from '../../utils/cn';
 import { Badge, Button, Input, Modal, SegmentedControl, Select, Slider, useToast } from '../ui';
 
-const TOKEN_CHIPS = [32, 64, 128, 256, 512];
+const TOKEN_CHIPS = [32, 64, 128, 256, 512, DEFAULT_OUTPUT_TOKENS, 2048, MAX_OUTPUT_TOKENS];
 
 export function GenerationDrawer() {
   const {
@@ -179,21 +180,21 @@ export function GenerationDrawer() {
             <input
               type="number"
               min={1}
-              max={512}
+              max={MAX_OUTPUT_TOKENS}
               step={1}
               aria-label="Max new tokens value"
               value={params.max_new_tokens}
               onChange={(e) => {
-                const v = Math.max(1, Math.min(512, Math.round(Number(e.target.value) || 32)));
+                const v = Math.max(1, Math.min(MAX_OUTPUT_TOKENS, Math.round(Number(e.target.value) || DEFAULT_OUTPUT_TOKENS)));
                 setParams((p) => ({ ...p, max_new_tokens: v }));
               }}
-              className="w-16 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)] px-2 py-0.5 text-right font-mono text-xs tabular-nums text-[var(--text-primary)]"
+              className="w-20 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)] px-2 py-0.5 text-right font-mono text-xs tabular-nums text-[var(--text-primary)]"
             />
           </div>
           <Slider
             value={params.max_new_tokens}
             min={1}
-            max={512}
+            max={MAX_OUTPUT_TOKENS}
             step={1}
             ariaLabel="Max new tokens slider"
             onChange={(v) => setParams((p) => ({ ...p, max_new_tokens: Math.round(v) }))}
@@ -215,11 +216,9 @@ export function GenerationDrawer() {
               </button>
             ))}
           </div>
-          {params.max_new_tokens > 256 && (
-            <p className="text-[10.5px] text-[var(--warning)]">
-              Higher token caps increase total latency on CPU and hold an active batch slot longer.
-            </p>
-          )}
+          <p className="text-[10.5px] text-[var(--text-muted)]">
+            The model may finish early. Long replies can take several minutes on CPU.
+          </p>
         </div>
 
         {/* Random Seed */}

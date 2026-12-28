@@ -12,6 +12,7 @@ import {
   Wifi,
 } from 'lucide-react';
 import { checkHealth, resolveApiBase } from '../api/inferaClient';
+import { DEFAULT_OUTPUT_TOKENS, MAX_OUTPUT_TOKENS } from '../api/contextLimits';
 import { GENERATION_PRESETS, useInfera } from '../state/store';
 import type { Conversation, GenerationPresetId, NavSection, ThemeMode } from '../types/infera';
 import { downloadTextFile, isLocalhostUrl } from '../utils/format';
@@ -266,7 +267,7 @@ export function SettingsPage() {
         {tab === 'inference' && (
           <Card className="space-y-4">
             <p className="text-xs text-[var(--text-secondary)]">
-              Default sampling settings applied to new sessions. Server defaults remain <code>temperature=0</code>, <code>top_p=1</code>, <code>max_new_tokens=32</code>.
+              New sessions use these settings. Server defaults are <code>temperature=0</code>, <code>top_p=1</code>, <code>max_new_tokens={DEFAULT_OUTPUT_TOKENS}</code>.
             </p>
             <div>
               <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">Default Preset</label>
@@ -297,7 +298,7 @@ export function SettingsPage() {
               <Slider
                 value={settings.defaultParams.max_new_tokens}
                 min={1}
-                max={512}
+                max={MAX_OUTPUT_TOKENS}
                 step={1}
                 ariaLabel="Default max new tokens"
                 onChange={(v) => updateSettings({ defaultParams: { ...settings.defaultParams, max_new_tokens: Math.round(v) } })}

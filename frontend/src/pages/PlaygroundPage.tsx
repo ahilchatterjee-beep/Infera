@@ -15,7 +15,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { streamGenerate, streamRecordedReplay } from '../api/inferaClient';
-import { inputLabel } from '../api/contextLimits';
+import { inputLabel, MAX_OUTPUT_TOKENS } from '../api/contextLimits';
 import { RECORDED_RUNS } from '../data/demoTraces';
 import { useInfera } from '../state/store';
 import type { PlaygroundExperiment, ResponseStats, TokenEvent } from '../types/infera';
@@ -402,7 +402,7 @@ while (true) {
                 <Slider
                   value={params.max_new_tokens}
                   min={1}
-                  max={512}
+                  max={MAX_OUTPUT_TOKENS}
                   step={1}
                   ariaLabel="Playground max tokens"
                   onChange={(v) => setParams((p) => ({ ...p, max_new_tokens: Math.round(v) }))}

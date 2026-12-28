@@ -1,5 +1,11 @@
 # Mini LLM inference server
 
+## Layer 33 — Infera response controls
+
+[#77](https://github.com/ahilchatterjee-beep/LLM/issues/77) on
+`feature/33-infera-response-length` enables 4,096 output tokens in Chat,
+Playground and Settings. The previous 32-token default upgrades once to 1,024.
+
 ## Layer 32 — Longer responses
 
 [#76](https://github.com/ahilchatterjee-beep/LLM/issues/76) on
