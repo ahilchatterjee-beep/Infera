@@ -5,6 +5,7 @@
   "type": "module",
   "description": "Infera — Local LLM Inference Platform frontend for Mini LLM Inference Server (Qwen2-0.5B-Instruct)",
   "scripts": {
+    "test": "node --test tests/client.test.mjs",
     "dev": "vite",
     "build": "tsc -b && vite build",
     "typecheck": "tsc --noEmit",

@@ -14,9 +14,9 @@ This frontend integrates directly with the existing Mini LLM Inference Server wi
 | Parameters | ~500M (24 decoder layers, RMSNorm, RoPE, GQA, SiLU MLP, tied word embeddings) |
 | Server / Inference | FastAPI + custom PyTorch worker (`engine/model.py`, `engine/inference.py`) |
 | Streaming protocol | Server-Sent Events (`POST /generate`) |
-| Devices & Precision | CPU (`float32`), single CUDA GPU (`float16`, reduced-precision FP16 reductions disabled) |
+| Devices & Precision | CPU (`float32` or `bfloat16`), single CUDA GPU (`float16`, reduced-precision FP16 reductions disabled) |
 | Capacity defaults | `8` active batch slots, `64` waiting FIFO queue slots |
-| Token limits | Max input `1,024` templated tokens / `16,384` chars; output `1–512` (default `32`) |
+| Token limits | Up to `8,192` templated input tokens shared by prompt and history, `32,768` characters per message, and `1–4,096` output tokens (default `1,024`) |
 | Default backend URL | `http://127.0.0.1:8000` (proxied at `/api` in Vite dev server — no CORS edits required) |
 
 ### Verified Example Trace Note

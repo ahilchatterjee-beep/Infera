@@ -11,6 +11,60 @@ from engine.sampling import Sampling
 from tests.conftest import TinyTokenizer
 
 
+@pytest.mark.parametrize("size", [1025, 1280])
+def test_chunked_prefill_matches_full_prompt(reference, size):
+    model = Qwen2.from_reference(reference)
+    tokenizer = TinyTokenizer()
+    prompt = "a" * size
+    ids = tokenizer.apply_chat_template([{"content": prompt}])
+    expected = cached_greedy(model, ids, 3)
+    engine = Engine(model, tokenizer)
+    try:
+        request = engine.submit(prompt, 3)
+        assert list(request.tokens()) == expected
+        assert not request.cache.layers
+    finally:
+        engine.close()
+
+
+def test_full_input_window(reference):
+    engine = Engine(Qwen2.from_reference(reference), TinyTokenizer())
+    try:
+        req = engine.submit("a" * 8192, 2)
+        assert len(list(req.tokens())) == 2
+        assert not req.cache.layers
+    finally:
+        engine.close()
+
+
+def test_cancel_during_long_prefill(reference, monkeypatch):
+    from engine import inference
+
+    entered, release = Event(), Event()
+    original = inference.next_logits
+
+    def hold(*args):
+        result = original(*args)
+        entered.set()
+        assert release.wait(10)
+        return result
+
+    monkeypatch.setattr(inference, "next_logits", hold)
+    engine = Engine(Qwen2.from_reference(reference), TinyTokenizer())
+    try:
+        req = engine.submit("a" * 8192, 1)
+        assert entered.wait(5)
+        assert req.cache.length == inference.PREFILL_CHUNK
+        engine.cancel(req)
+        release.set()
+        assert list(req.tokens()) == []
+        assert not req.cache.layers
+        assert req.generated == 0
+    finally:
+        release.set()
+        engine.close()
+
+
 def test_idle_worker_releases_last_request(reference):
     engine = Engine(Qwen2.from_reference(reference), TinyTokenizer())
     try:
@@ -45,6 +99,21 @@ def test_engine(reference):
     assert not any(r.cache.length for r in (a, b, c, d))
     with pytest.raises(RuntimeError):
         engine.submit("a")
+
+
+def test_output_budget_respects_model_positions(reference):
+    model = Qwen2.from_reference(reference)
+    model.config.max_position_embeddings = 4096
+    engine = Engine(model, TinyTokenizer())
+    try:
+        for limit in [4097, 1.5, True]:
+            with pytest.raises(ValueError, match="Output limit"):
+                engine.submit("a", limit)
+        with pytest.raises(ValueError, match="context window"):
+            engine.submit("a", 4096)
+        assert engine.submit("a").limit == 1024
+    finally:
+        engine.close()
 
 
 def test_recovery(reference, monkeypatch):

@@ -3,21 +3,38 @@
 import asyncio
 import json
 from contextlib import asynccontextmanager
+from pathlib import Path
 from queue import Empty, Full
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
-from engine.config import Settings
+from engine.config import (
+    DEFAULT_OUTPUT_TOKENS,
+    MAX_HISTORY_TURNS,
+    MAX_MESSAGE_CHARS,
+    MAX_OUTPUT_TOKENS,
+    Settings,
+)
 from engine.inference import Engine, PromptTooLong
 from engine.sampling import Sampling
+
+
+class Turn(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, str_strip_whitespace=True)
+    user: str = Field(min_length=1, max_length=MAX_MESSAGE_CHARS)
+    assistant: str = Field(min_length=1, max_length=MAX_MESSAGE_CHARS)
 
 
 class Generate(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False, strict=True)
     prompt: str = Field(min_length=1)
-    max_new_tokens: int = Field(default=32, ge=1, le=512)
+    history: list[Turn] = Field(default_factory=list, max_length=MAX_HISTORY_TURNS)
+    max_new_tokens: int = Field(
+        default=DEFAULT_OUTPUT_TOKENS, ge=1, le=MAX_OUTPUT_TOKENS
+    )
     temperature: float = Field(default=0, ge=0)
     top_p: float = Field(default=1, gt=0, le=1)
     seed: int | None = Field(default=None, ge=0, lt=2**63)
@@ -67,7 +84,10 @@ class GenerationResponse(StreamingResponse):
             self.engine.cancel(self.req)
 
 
-def create_app(factory=None):
+UI_DIST = Path(__file__).resolve().parents[1] / "frontend" / "dist"
+
+
+def create_app(factory=None, *, ui_dist=UI_DIST):
     @asynccontextmanager
     async def lifespan(app):
         settings = Settings.from_env()
@@ -81,6 +101,7 @@ def create_app(factory=None):
 
     api = FastAPI(lifespan=lifespan)
 
+    @api.get("/api/health", include_in_schema=False)
     @api.get("/health")
     async def health():
         engine = api.state.engine
@@ -88,14 +109,20 @@ def create_app(factory=None):
             raise HTTPException(503, "Inference worker unavailable")
         return {"status": "ok"}
 
+    @api.get("/api/metrics", include_in_schema=False)
     @api.get("/metrics")
     async def metrics():
         engine = api.state.engine
         queued, active = engine.scheduler.counts()
         return dict(
-            engine.metrics.snapshot(), queue_length=queued, active_requests=active
+            engine.metrics.snapshot(),
+            queue_length=queued,
+            active_requests=active,
+            device=engine.model.device.type,
+            precision=str(engine.model.lm_head.weight.dtype).removeprefix("torch."),
         )
 
+    @api.post("/api/generate", include_in_schema=False)
     @api.post("/generate", response_class=StreamingResponse)
     async def generate(body: Generate):
         engine = api.state.engine
@@ -105,6 +132,7 @@ def create_app(factory=None):
                 body.prompt,
                 body.max_new_tokens,
                 Sampling(body.temperature, body.top_p, body.seed),
+                history=[(turn.user, turn.assistant) for turn in body.history],
             )
         except PromptTooLong as exc:
             raise HTTPException(413, str(exc)) from exc
@@ -118,6 +146,15 @@ def create_app(factory=None):
             media_type="text/event-stream",
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
+
+    index = ui_dist / "index.html"
+    assets = ui_dist / "assets"
+    if index.is_file() and assets.is_dir():
+        api.mount("/assets", StaticFiles(directory=assets), name="infera-assets")
+
+        @api.get("/", include_in_schema=False)
+        async def frontend():
+            return FileResponse(index, headers={"Cache-Control": "no-cache"})
 
     return api
 

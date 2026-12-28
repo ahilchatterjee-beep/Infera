@@ -30,8 +30,10 @@ def test_limits_and_cancel(reference, monkeypatch):
             assert data["queue_length"] == data["active_requests"] == 1
             for body, status in (
                 ({"prompt": "x"}, 429),
-                ({"prompt": "x" * 1025}, 413),
-                ({"prompt": "a", "max_new_tokens": 513}, 422),
+                ({"prompt": "x" * 8192}, 429),
+                ({"prompt": "x" * 8193}, 413),
+                ({"prompt": "x" * 32769}, 413),
+                ({"prompt": "a", "max_new_tokens": 4097}, 422),
             ):
                 assert client.post("/generate", json=body).status_code == status
             engine.cancel(queued)

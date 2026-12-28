@@ -1,5 +1,67 @@
 # Mini LLM inference server
 
+## Layer 35 — Faster CPU chat
+
+[#81](https://github.com/ahilchatterjee-beep/LLM/issues/81) on
+`perf/35-cpu-inference` adds opt-in BF16, CPU scaled dot product attention
+in that mode, and a single-row cache fast path. The 550-token HTTP workload
+took 46.61 s versus 79.05 s on the previous FP32 server on the same laptop.
+See [method and limitations](results/chat_cpu.md).
+
+## Layer 34 — Interactive CPU benchmark
+
+[#80](https://github.com/ahilchatterjee-beep/LLM/issues/80) on
+`perf/34-cpu-chat-benchmark` measures one live HTTP stream at a time.
+Compare equal generated counts and finish reasons across configurations.
+
+## Layer 33 — Infera response controls
+
+[#77](https://github.com/ahilchatterjee-beep/LLM/issues/77) on
+`feature/33-infera-response-length` enables 4,096 output tokens in Chat,
+Playground and Settings. The previous 32-token default upgrades once to 1,024.
+
+## Layer 32 — Longer responses
+
+[#76](https://github.com/ahilchatterjee-beep/LLM/issues/76) on
+`feature/32-long-responses` raises the API and engine output ceiling to
+4,096 tokens with a 1,024-token default. Input remains at 8,192 tokens.
+
+## Layer 31 — Infera context limits
+
+[#73](https://github.com/ahilchatterjee-beep/LLM/issues/73) on
+`feature/31-infera-context` raises the browser history cap to 128 exchanges.
+The composer estimates prompt and history text before server trimming.
+Local CPU validation included first-turn recall across 21 pairs (1,471
+templated tokens) and a separate completed 8,192-token request.
+
+## Layer 30 — Longer conversation context
+
+[#72](https://github.com/ahilchatterjee-beep/LLM/issues/72) on
+`feature/30-long-context` increases input to 8,192 tokens and history to
+128 pairs. Chunked prefill bounds attention allocations per worker step.
+
+## Layer 29 — Same-chat follow-ups
+
+[#69](https://github.com/ahilchatterjee-beep/LLM/issues/69) on
+`feature/29-same-chat-context` sends recent live pairs from the selected
+chat, restores the selected conversation with local saving enabled, and
+excludes replaced turns on edits and retries. Playground stays independent.
+
+## Layer 28 — Conversation history API
+
+[#68](https://github.com/ahilchatterjee-beep/LLM/issues/68) on
+`feature/28-chat-history-api` adds optional request-local history and
+token-budget tests for keeping only recent whole exchanges.
+
+## Layer 27 — Infera integration
+
+[Issue #66](https://github.com/ahilchatterjee-beep/LLM/issues/66) on
+`feature/27-infera-live-integration` brings the layer 26 frontend into
+develop. FastAPI now serves the compiled UI and same-origin API.
+Local validation covered 54 Python tests, the production build and four
+frontend checks against each of Vite and FastAPI, including live Qwen
+generation and metric updates. The historical entries below cover the engine.
+
 Overall status **IN PROGRESS**. Layers 01–16 have passed their issue checks.
 Layer 17 awaits release approval. Host RSS growth is documented below.
 Integration follows the rows in order. Each branch starts from validated develop.

@@ -18,7 +18,8 @@ def runtime(settings: Settings):
             return torch.device("cuda:0"), torch.float16
         if settings.device == "cuda":
             raise RuntimeError("CUDA requested but unavailable")
-    return torch.device("cpu"), torch.float32
+    dtype = torch.bfloat16 if settings.cpu_dtype == "bfloat16" else torch.float32
+    return torch.device("cpu"), dtype
 
 
 @torch.inference_mode()

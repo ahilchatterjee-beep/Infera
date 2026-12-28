@@ -13,7 +13,8 @@ and factual accuracy requires independent review.
 
 ## Quick start
 
-Development is underway. The `main` branch is reserved for approved releases. To try the latest integrated code, clone `develop`.
+For the integrated Infera UI, use `develop`. Install Node.js 22 and Python
+3.12. Skip the two npm steps for an API-only installation.
 
 ```bash
 git clone --branch develop https://github.com/ahilchatterjee-beep/LLM.git
@@ -21,14 +22,44 @@ cd LLM
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
+npm --prefix frontend ci
+npm --prefix frontend run build
 python -m uvicorn server.app:app --host 127.0.0.1 --port 8000
 ```
 
-Use Python 3.12. In PowerShell replace the activation line with
+Open [Infera](http://127.0.0.1:8000/) after startup. The UI uses
+same-origin `/api` routes for health, metrics and streaming. Rebuild
+after frontend edits and restart if the server was started before the build.
+See [frontend development](frontend/README.md) for hot reload and testing.
+
+In PowerShell replace the activation line with
 `.\.venv\Scripts\Activate.ps1`. The first launch downloads the model.
 Check [health](http://127.0.0.1:8000/health) and open
 [interactive API docs](http://127.0.0.1:8000/docs) after startup.
 Keep the service on loopback. It has no authentication or TLS.
+
+### Faster CPU chat on Ryzen 7 8840HS
+
+After the initial download and UI build, start the combined app on
+[port 8001](http://127.0.0.1:8001/) from the project root in PowerShell.
+
+```powershell
+$env:HF_HUB_OFFLINE = "1"
+.\.venv\Scripts\python.exe -m server.fast_cpu
+```
+
+This launcher selects CPU BF16 and eight OpenMP threads for this process.
+For Vite use `--port 8000`. Use `--threads N` to tune a different CPU.
+The equivalent environment settings for uvicorn are `LLM_DEVICE=cpu`,
+`LLM_CPU_DTYPE=bfloat16` and `OMP_NUM_THREADS=8`. Check `/metrics` for
+`device` and `precision`. The normal uvicorn command keeps FP32 on CPU.
+Use that path for reference comparisons or if BF16 is slower on your CPU.
+BF16 can change generated text. The pinned checkpoint, chat template and
+input/output limits are unchanged.
+
+On the Ryzen laptop the [550-token comparison](results/chat_cpu.md) took
+46.61 seconds with this launcher profile versus 79.05 seconds on the
+previous four-thread FP32 server.
 
 ## Architecture
 
@@ -78,7 +109,7 @@ The first run requires internet access and roughly 1 GB of cache space.
 For subsequent offline runs set `HF_HUB_OFFLINE=1` after a successful download.
 
 Auto mode uses CUDA device 0 in float16 if available, otherwise CPU in
-float32. On Kaggle set `CUDA_VISIBLE_DEVICES=0` and `LLM_DEVICE=cuda`
+the selected precision (float32 by default). On Kaggle set `CUDA_VISIBLE_DEVICES=0` and `LLM_DEVICE=cuda`
 before starting Python. Explicit CUDA mode fails if the GPU is unavailable.
 Loading on CUDA disables PyTorch's reduced-precision FP16 matrix reductions
 for that process. Weights remain float16. This prevents a greedy token
@@ -183,7 +214,7 @@ done if generation fails after the stream starts.
 | JSON field | Accepted values | Default |
 |---|---|---|
 | prompt | Nonblank string within the input limits | Required |
-| max_new_tokens | Integer from 1 to 512 | 32 |
+| max_new_tokens | Integer from 1 to 4,096 | 1,024 |
 | temperature | Finite number at least zero | 0 |
 | top_p | Number greater than zero and at most one | 1 |
 | seed | Integer from zero through 2^63 − 1, or null | null |
@@ -200,8 +231,38 @@ remaining text. Close the HTTP connection to stop future generation.
 
 ## Limits and cancellation
 
-The service rejects prompts over 16,384 characters or 1,024 templated tokens
-with HTTP 413. Output limits range from 1 through 512 tokens. Invalid fields
+Infera Chat automatically sends recent live exchanges from the current chat
+to the configured server. With local saving enabled, refresh resumes the
+selected chat. New Chat and Playground start without history. Editing or
+regenerating a prompt uses only earlier turns. Replay, failed and interrupted
+responses are excluded. Older messages may remain visible outside the model's
+8,192-token input window. The engine processes long prompts in 256-token
+chunks, checking cancellation between chunks. Longer inputs take more time
+before the first response token. Output has a separate allowance of up to
+4,096 tokens. The server and Python engine default to 1,024. The model can
+finish earlier. A final `finish_reason` of `length` means it reached the cap.
+Long answers can take several minutes on CPU. Pass a smaller
+`max_new_tokens` for quick replies.
+
+In Infera, open **Generation Settings → Max New Tokens** to change the
+current response limit. **Settings → Inference → Default Max New Tokens** applies to new
+sessions. The previous saved default of 32 is upgraded once to 1,024. If you
+prefer 32, select it again. Other saved limits and custom presets are preserved.
+
+For API follow-ups, POST an optional `history` array to `/generate` or `/api/generate`.
+Send up to 128 previous exchanges in chronological order, each with nonempty
+`user` and `assistant` strings of up to 32,768 characters each.
+
+```json
+{"history":[{"user":"My dog is Pip.","assistant":"Hello Pip!"}],"prompt":"What is my dog's name?"}
+```
+
+The server keeps no chat session. It formats each turn with the model's role
+markers and drops the oldest whole exchanges until the input fits. The
+current prompt is never trimmed. Omit history for an independent request.
+
+The service rejects prompts over 32,768 characters or 8,192 templated tokens
+with HTTP 413. Output limits range from 1 through 4,096 tokens. Invalid fields
 return 422. A full waiting queue returns 429. Defaults allow 64 waiting and
 8 active requests. Closing the stream removes a waiting request immediately
 or releases its active cache at the next safe iteration boundary.
@@ -223,6 +284,13 @@ local server and measure it. Add `--url http://127.0.0.1:8000` for an
 existing server. Peak CUDA allocated bytes are available only for the
 in-process GPU run. Plot using `python -m bench.chart trials.csv plot.png "Qwen2"`.
 See [measured CPU results and profiling](results/README.md).
+
+For interactive latency, run `python -m bench.chat_latency --limit 550`
+against the server on port 8001. Override the origin with `--url` or use
+`--repeats 3` for multiple samples. After a two-token warmup each row reports
+actual output count, finish reason, time to first token, elapsed seconds,
+end-to-end tokens/s and decode tokens/s excluding the first token.
+Compare runs with equal output lengths on an otherwise idle machine.
 
 ## Comparison
 

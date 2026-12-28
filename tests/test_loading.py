@@ -17,6 +17,10 @@ def test_device(monkeypatch):
     monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
     assert loading.runtime(Settings()) == (torch.device("cuda:0"), torch.float16)
     assert loading.runtime(Settings("cpu"))[1] == torch.float32
+    monkeypatch.setenv("LLM_CPU_DTYPE", "BFLOAT16")
+    monkeypatch.setenv("LLM_DEVICE", "cpu")
+    assert loading.runtime(Settings.from_env()) == (torch.device("cpu"), torch.bfloat16)
+    assert loading.runtime(Settings("cuda", cpu_dtype="bfloat16"))[1] == torch.float16
 
 
 @pytest.mark.parametrize("device", ["cpu", "cuda"])

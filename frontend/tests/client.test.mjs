@@ -1,0 +1,146 @@
+import assert from 'node:assert/strict';
+import { after, test } from 'node:test';
+import { createServer } from 'vite';
+
+const vite = await createServer({
+  configFile: false,
+  server: { middlewareMode: true, hmr: false, watch: null },
+  optimizeDeps: { noDiscovery: true },
+});
+after(() => vite.close());
+const client = await vite.ssrLoadModule('/src/api/inferaClient.ts');
+const limits = await vite.ssrLoadModule('/src/api/contextLimits.ts');
+const params = { temperature: 0, top_p: 1, max_new_tokens: 12, seed: null };
+
+async function generate(base, history, prompt = 'What is the capital of Italy?', options = params) {
+  const tokens = [], errors = [], results = [];
+  await client.streamGenerate(base, prompt, options,
+    new AbortController().signal, {
+      onToken: ev => tokens.push(ev),
+      onError: msg => errors.push(msg),
+      onDone: result => results.push(result),
+    }, history);
+  return { tokens, errors, results };
+}
+
+test('the legacy output default upgrades once and custom choices survive', () => {
+  assert.equal(limits.savedOutputLimit(), 1024);
+  assert.equal(limits.savedOutputLimit(32), 1024);
+  assert.equal(limits.savedOutputLimit(32, true), 32);
+  assert.equal(limits.savedOutputLimit(128), 128);
+  assert.equal(limits.savedOutputLimit(4096, true), 4096);
+});
+
+test('the client requests and consumes a full 4096-token response', async t => {
+  let requested;
+  t.mock.method(globalThis, 'fetch', async (_, init) => {
+    requested = JSON.parse(init.body).max_new_tokens;
+    const stream = 'event: token\ndata: {"token_id":7,"text":"a"}\n\n'.repeat(4096) +
+      'event: done\ndata: {"text":"","finish_reason":"length"}\n\n';
+    return new Response(stream, { headers: { 'Content-Type': 'text/event-stream' } });
+  });
+  const { results, tokens, errors } = await generate('/api', [], 'long reply',
+    { ...params, max_new_tokens: limits.MAX_OUTPUT_TOKENS });
+  assert.equal(requested, 4096);
+  assert.deepEqual(errors, []);
+  assert.equal(tokens.length, 4096);
+  assert.equal(results[0].text.length, 4096);
+  assert.equal(results[0].finishReason, 'length');
+});
+
+function pair(number, status = 'completed', source = 'live-browser') {
+  return [
+    { role: 'user', content: 'q' + number },
+    { role: 'assistant', content: 'a' + number, status, stats: { source } },
+  ];
+}
+
+test('only finished live pairs before the edited or regenerated prompt are included', () => {
+  const messages = [...pair(1), ...pair(2, 'error'), ...pair(3, 'stopped'),
+    ...pair(4, 'completed', 'replay'), ...pair(5, 'generating'), ...pair(6, 'length')];
+  const first = { user: 'q1', assistant: 'a1' };
+  assert.deepEqual(client.chatHistory(messages, 10), [first]);
+  assert.deepEqual(client.chatHistory(messages, 0), []);
+  assert.deepEqual(client.chatHistory(messages), [first, { user: 'q6', assistant: 'a6' }]);
+  assert.deepEqual(client.chatHistory([]), []);
+});
+
+test('long messages and conversations reach the new limits', () => {
+  const messages = pair(1);
+  messages[0].content = 'a'.repeat(32768);
+  assert.equal(client.chatHistory(messages)[0].user.length, 32768);
+  messages[0].content += 'x';
+  assert.deepEqual(client.chatHistory(messages), []);
+});
+
+test('only the newest 128 exchanges are sent and independent requests omit history', async t => {
+  const turns = client.chatHistory(Array.from({ length: 130 }, (_, i) => pair(i)).flat());
+  assert.equal(turns.length, 128);
+  assert.equal(turns[0].user, 'q2');
+  assert.equal(turns.at(-1).assistant, 'a129');
+  const bodies = [];
+  t.mock.method(globalThis, 'fetch', async (_, init) => {
+    bodies.push(JSON.parse(init.body));
+    return new Response('event: done\ndata: {"text":"","finish_reason":"stop"}\n\n',
+      { headers: { 'Content-Type': 'text/event-stream' } });
+  });
+  await generate('/api', turns);
+  await generate('/api', []);
+  await generate('/api');
+  assert.deepEqual(bodies[0].history, turns);
+  assert.ok(!('history' in bodies[1]) && !('history' in bodies[2]));
+});
+
+test('same origin and explicit API base', () => {
+  assert.equal(client.resolveApiBase('http://localhost:8000', true), '/api');
+  assert.equal(client.resolveApiBase('http://localhost:8000/', false), 'http://localhost:8000');
+});
+
+for (const complete of [true, false]) {
+  test(complete ? 'fragmented SSE and final text' : 'truncated SSE reports failure', async t => {
+    const text = 'event: token\r\ndata: {"token_id":7,"text":"é"}\r\n\r\n' +
+      (complete ? 'event: done\ndata: {"text":"!","finish_reason":"stop"}\n\n' : '');
+    t.mock.method(globalThis, 'fetch', async () => new Response(new ReadableStream({
+      start(controller) {
+        for (const byte of new TextEncoder().encode(text)) controller.enqueue(Uint8Array.of(byte));
+        controller.close();
+      },
+    }), { headers: { 'Content-Type': 'text/event-stream' } }));
+    const { tokens, errors, results } = await generate('/api');
+    assert.equal(tokens[0].token_id, 7);
+    assert.equal(errors.length, complete ? 0 : 1);
+    assert.equal(results.length, complete ? 1 : 0);
+    if (complete) assert.equal(results[0].text, 'é!');
+  });
+}
+
+const origin = process.env.INFERA_TEST_ORIGIN;
+test('live Qwen recalls a fact beyond the original context', { skip: !origin }, async () => {
+  const messages = pair(0);
+  messages[0].content = 'My dog is named Maple. Please remember her name.';
+  messages[1].content = "Your dog's name is Maple.";
+  for (let i = 1; i <= 20; i++) {
+    const [user, assistant] = pair(i);
+    user.content = `Read log entry ${i} and reply OK. ` +
+      'The library has a quiet reading room with books and chairs. '.repeat(4);
+    assistant.content = 'OK.';
+    messages.push(user, assistant);
+  }
+  const { errors, results } = await generate(new URL('/api', origin).href,
+    client.chatHistory(messages), "What is my dog's name? Reply with just her name.");
+  assert.deepEqual(errors, []);
+  assert.match(results[0].text, /Maple/i);
+});
+
+test('live server streams a real response and updates counters', { skip: !origin }, async () => {
+  const base = new URL('/api', origin).href;
+  const before = await (await fetch(base + '/metrics')).json();
+  const { tokens, errors, results } = await generate(base);
+  assert.deepEqual(errors, []);
+  assert.ok(tokens.length && tokens.every(t => t.token_id >= 0));
+  assert.ok(['stop', 'length'].includes(results[0].finishReason));
+  const metrics = await (await fetch(base + '/metrics')).json();
+  assert.ok(metrics.completed > before.completed);
+  assert.ok(metrics.generated_tokens >= before.generated_tokens + tokens.length);
+  console.log(results[0].text, tokens.length, results[0].finishReason);
+});

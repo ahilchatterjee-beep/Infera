@@ -36,3 +36,20 @@ def test_cap():
     for limit in (-1, 0, 8):
         with pytest.raises(ValueError):
             greedy(fake_model(), torch.tensor([[0]]), limit)
+
+
+def test_history_budget():
+    from engine.decoding import encode_recent
+
+    class Tokenizer:
+        def apply_chat_template(self, messages, **kwargs):
+            return ["".join(m["content"] for m in messages)]
+
+    history = [("old", "reply"), ("b", "c"), ("d", "e")]
+    for budget, expected in [(5, "bcdef"), (4, "def"), (2, "f"), (1, "f")]:
+        assert encode_recent(Tokenizer(), "f", history, budget) == expected
+    many = [("x", "y")] * 128
+    for count in range(129):
+        assert (
+            encode_recent(Tokenizer(), "z", many, 2 * count + 1) == "xy" * count + "z"
+        )

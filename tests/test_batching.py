@@ -27,6 +27,27 @@ def test_mixed_requests(reference):
             values.reverse()
 
 
+def test_bf16_solo_and_mixed_decode(reference):
+    model = Qwen2.from_reference(reference).bfloat16()
+    a, b = KVCache(), KVCache()
+    prefix = torch.tensor([3, 4, 5])
+    next_logits(model, [prefix], [a])
+    actual = next_logits(model, [torch.tensor([6]), torch.tensor([7, 8])], [a, b])
+    expected = torch.stack(
+        [
+            model(torch.tensor([[3, 4, 5, 6]])).logits[0, -1],
+            model(torch.tensor([[7, 8]])).logits[0, -1],
+        ]
+    )
+    assert actual.dtype == torch.bfloat16
+    torch.testing.assert_close(actual, expected, rtol=0.02, atol=0.005)
+    assert (a.length, b.length) == (4, 2)
+    last = next_logits(model, [torch.tensor([9])], [a])
+    full = model(torch.tensor([[3, 4, 5, 6, 9]])).logits[:, -1]
+    torch.testing.assert_close(last, full, rtol=0.02, atol=0.005)
+    assert b.length == 2
+
+
 def test_bad_batch(reference):
     model = Qwen2.from_reference(reference)
     cache = KVCache()
