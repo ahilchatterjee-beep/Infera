@@ -1,5 +1,11 @@
 # Mini LLM inference server
 
+## Layer 43 — Hosted response controls
+
+[#100](https://github.com/ahilchatterjee-beep/LLM/issues/100) on
+feature/43-longer-hosted-ui enables 1,024 tokens in hosted Chat, Playground,
+settings and stream validation. The default stays at 128 to conserve quota.
+
 ## Layer 42 — Longer ZeroGPU replies
 
 [#99](https://github.com/ahilchatterjee-beep/LLM/issues/99) on

@@ -1,4 +1,5 @@
 // Gradio's simple API streams cumulative snapshots and may skip updates.
+export const HOSTED_MAX_TOKENS = 1024;
 export const SPACE = 'https://ahilgotlost-infera.hf.space';
 export const spaceMode = import.meta.env.VITE_PUBLIC_API_ORIGIN === SPACE;
 export const spaceBase = SPACE + '/gradio_api';
@@ -35,7 +36,7 @@ export function unpackSpace(event: string, data: string, offset: number): string
   const snapshot = JSON.parse(payload);
   if (snapshot.error) return error(String(snapshot.error));
   const tokens = snapshot.tokens;
-  if (!Array.isArray(tokens) || tokens.length < offset || tokens.length > 512) {
+  if (!Array.isArray(tokens) || tokens.length < offset || tokens.length > HOSTED_MAX_TOKENS) {
     throw new Error('Invalid ZeroGPU stream');
   }
   const events = tokens.slice(offset).map(([token_id, text]) => {

@@ -204,3 +204,27 @@ test('ZeroGPU quota guidance includes reset time without forwarding server detai
   assert.match(message, /14:45:09/);
   assert.doesNotMatch(message, /Internal detail/);
 });
+
+test('hosted replies reach 1024 tokens across overlapping snapshots', async t => {
+  const { HOSTED_MAX_TOKENS, unpackSpace } = await vite.ssrLoadModule('/src/api/space.ts');
+  assert.equal(HOSTED_MAX_TOKENS, 1024);
+  const tokens = Array.from({ length: 1024 }, (_, i) => [i, 'a']);
+  const snapshot = pairs => JSON.stringify([JSON.stringify({tokens: pairs, finish_reason: 'length'})]);
+  let requested;
+  t.mock.method(globalThis, 'fetch', async (_, init) => {
+    if (init.method === 'POST') {
+      requested = JSON.parse(JSON.parse(init.body).data[0]).max_new_tokens;
+      return Response.json({event_id: 'long'});
+    }
+    return new Response('event: generating\ndata: ' + snapshot(tokens.slice(0, 513)) +
+      '\n\nevent: complete\ndata: ' + snapshot(tokens) + '\n\n',
+      {headers: {'Content-Type': 'text/event-stream'}});
+  });
+  const reply = await generate(base, [], 'Long answer', {...params, max_new_tokens: 1024});
+  assert.equal(requested, 1024);
+  assert.deepEqual(reply.errors, []);
+  assert.deepEqual(reply.tokens.map(t => t.token_id), tokens.map(t => t[0]));
+  assert.equal(reply.results[0].text.length, 1024);
+  assert.equal(reply.results[0].finishReason, 'length');
+  assert.throws(() => unpackSpace('complete', snapshot([...tokens, [1024, 'x']]), 0));
+});
