@@ -1,5 +1,14 @@
 # Mini LLM inference server
 
+## Layer 27 — Infera integration
+
+[Issue #66](https://github.com/ahilchatterjee-beep/LLM/issues/66) on
+`feature/27-infera-live-integration` brings the layer 26 frontend into
+develop. FastAPI now serves the compiled UI and same-origin API.
+Local validation covered 54 Python tests, the production build and four
+frontend checks against each of Vite and FastAPI, including live Qwen
+generation and metric updates. The historical entries below cover the engine.
+
 Overall status **IN PROGRESS**. Layers 01–16 have passed their issue checks.
 Layer 17 awaits release approval. Host RSS growth is documented below.
 Integration follows the rows in order. Each branch starts from validated develop.

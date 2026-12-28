@@ -1,0 +1,167 @@
+import { Activity, Command, Menu, Moon, SlidersHorizontal, Sun } from 'lucide-react';
+import { useInfera } from '../../state/store';
+import type { NavSection } from '../../types/infera';
+import { formatNumber } from '../../utils/format';
+import { Badge, Button, DataSourceBadge, DeviceBadge, Modal } from '../ui';
+
+const SECTION_LABELS: Record<NavSection, string> = {
+  chat: 'Chat Workspace',
+  playground: 'Inference Playground',
+  dashboard: 'Monitoring Dashboard',
+  engine: 'Engine Visualization',
+  benchmarks: 'Benchmarks & Comparisons',
+  tokens: 'Token Inspector',
+  settings: 'Settings',
+};
+
+export function TopBar() {
+  const {
+    activeSection,
+    activeConversation,
+    setMobileNavOpen,
+    configDrawerOpen,
+    setConfigDrawerOpen,
+    setCommandPaletteOpen,
+    modelInfoOpen,
+    setModelInfoOpen,
+    resolvedTheme,
+    updateSettings,
+    connectionStatus,
+    serverMetrics,
+  } = useInfera();
+
+  const subtitle = activeSection === 'chat' ? activeConversation?.title ?? 'New conversation' : SECTION_LABELS[activeSection];
+  const isLive = connectionStatus === 'connected';
+
+  return (
+    <>
+      <header className="infera-topbar-surface relative z-20 flex h-[60px] shrink-0 items-center justify-between gap-3 px-3 md:px-5">
+        {/* Left: mobile menu + breadcrumb */}
+        <div className="flex min-w-0 items-center gap-2.5">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="md:hidden"
+            onClick={() => setMobileNavOpen(true)}
+            aria-label="Open navigation"
+          >
+            <Menu className="h-5 w-5" />
+          </Button>
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 text-[13px] min-w-0">
+              <span className="hidden sm:inline text-[var(--text-muted)]">Infera</span>
+              <span className="hidden sm:inline text-[var(--text-muted)]">/</span>
+              {activeSection === 'chat' && (
+                <>
+                  <span className="hidden lg:inline text-[var(--text-secondary)]">{SECTION_LABELS[activeSection]}</span>
+                  <span className="hidden lg:inline text-[var(--text-muted)]">/</span>
+                </>
+              )}
+              <span className="truncate font-semibold text-[var(--text-primary)]">{subtitle}</span>
+            </div>
+            <div className="hidden sm:flex items-center gap-2 mt-0.5">
+              <button
+                type="button"
+                onClick={() => setModelInfoOpen(true)}
+                className="font-mono text-[11px] text-[var(--text-secondary)] hover:text-[var(--accent-hover)] transition-colors cursor-pointer"
+                title="View model details"
+              >
+                Qwen2-0.5B-Instruct
+              </button>
+              <span className="text-[var(--text-muted)]">·</span>
+              <span className="text-[11px] text-[var(--text-muted)]">~500M params</span>
+              <span className="hidden xl:inline text-[var(--text-muted)]">·</span>
+              <span className="hidden xl:inline font-mono text-[10.5px] text-[var(--text-muted)] tabular-nums">
+                {isLive && serverMetrics
+                  ? `${formatNumber(serverMetrics.tokens_per_second, 1)} tok/s · Q ${serverMetrics.queue_length}/64 · Active ${serverMetrics.active_requests}/8`
+                  : 'Single-prompt API · 8 active / 64 queue cap'}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Right actions */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="hidden xl:flex items-center gap-1.5">
+            <DeviceBadge device={isLive ? 'Local Server' : 'Offline'} precision={isLive ? 'Active' : 'Replay'} />
+            <DataSourceBadge mode={isLive ? 'live' : 'replay'} compact />
+          </div>
+
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setCommandPaletteOpen(true)}
+            className="hidden sm:inline-flex text-[var(--text-muted)]"
+            leftIcon={<Command className="h-3.5 w-3.5" />}
+            title="Open Command Palette (Ctrl+K)"
+          >
+            <span className="hidden lg:inline">Search</span>
+            <kbd className="rounded border border-[var(--border)] bg-[var(--surface)] px-1 py-0.5 font-mono text-[10px]">
+              Ctrl K
+            </kbd>
+          </Button>
+
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => updateSettings({ theme: resolvedTheme === 'dark' ? 'light' : 'dark' })}
+            aria-label={`Switch to ${resolvedTheme === 'dark' ? 'light' : 'dark'} theme`}
+            title={`Switch to ${resolvedTheme === 'dark' ? 'light' : 'dark'} theme`}
+          >
+            {resolvedTheme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </Button>
+
+          <Button
+            variant={configDrawerOpen ? 'tertiary' : 'secondary'}
+            size="sm"
+            onClick={() => setConfigDrawerOpen(!configDrawerOpen)}
+            leftIcon={<SlidersHorizontal className="h-3.5 w-3.5" />}
+            title="Toggle Generation Settings"
+          >
+            <span className="hidden sm:inline">Parameters</span>
+          </Button>
+        </div>
+      </header>
+
+      {/* Model Info Popover / Modal */}
+      <Modal
+        open={modelInfoOpen}
+        onClose={() => setModelInfoOpen(false)}
+        title="Active Model Specification"
+        description="The current FastAPI server loads one pinned checkpoint at startup."
+        maxWidth="max-w-md"
+      >
+        <div className="space-y-3 text-xs">
+          <div className="flex items-center justify-between border-b border-[var(--border)] pb-2">
+            <span className="text-[var(--text-muted)]">Model</span>
+            <span className="font-mono font-medium text-[var(--text-primary)]">Qwen/Qwen2-0.5B-Instruct</span>
+          </div>
+          <div className="flex items-center justify-between border-b border-[var(--border)] pb-2">
+            <span className="text-[var(--text-muted)]">Pinned Revision</span>
+            <span className="font-mono text-[11px] text-[var(--text-secondary)]">c540970f9e29…77b6d</span>
+          </div>
+          <div className="flex items-center justify-between border-b border-[var(--border)] pb-2">
+            <span className="text-[var(--text-muted)]">Architecture</span>
+            <span className="text-[var(--text-primary)]">Custom PyTorch Qwen2 (24 layers, GQA, RoPE, RMSNorm)</span>
+          </div>
+          <div className="flex items-center justify-between border-b border-[var(--border)] pb-2">
+            <span className="text-[var(--text-muted)]">Precision</span>
+            <span className="font-mono text-[var(--text-primary)]">FP32 (CPU) / FP16 (CUDA)</span>
+          </div>
+          <div className="flex items-center justify-between border-b border-[var(--border)] pb-2">
+            <span className="text-[var(--text-muted)]">Context & Limits</span>
+            <span className="font-mono tabular-nums text-[var(--text-primary)]">1,024 in / 512 out</span>
+          </div>
+          <div className="flex items-center justify-between border-b border-[var(--border)] pb-2">
+            <span className="text-[var(--text-muted)]">Batch / Queue Capacity</span>
+            <span className="font-mono tabular-nums text-[var(--text-primary)]">8 active / 64 waiting</span>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-[var(--text-muted)]">Multi-Model Selector</span>
+            <Badge tone="accent" icon={<Activity className="h-3 w-3" />}>Future Backend Extension</Badge>
+          </div>
+        </div>
+      </Modal>
+    </>
+  );
+}
