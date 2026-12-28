@@ -262,6 +262,13 @@ existing server. Peak CUDA allocated bytes are available only for the
 in-process GPU run. Plot using `python -m bench.chart trials.csv plot.png "Qwen2"`.
 See [measured CPU results and profiling](results/README.md).
 
+For interactive latency, run `python -m bench.chat_latency --limit 550`
+against the server on port 8001. Override the origin with `--url` or use
+`--repeats 3` for multiple samples. After a two-token warmup each row reports
+actual output count, finish reason, time to first token, elapsed seconds,
+end-to-end tokens/s and decode tokens/s excluding the first token.
+Compare runs with equal output lengths on an otherwise idle machine.
+
 ## Comparison
 
 After the CUDA stability fix, the [32-token T4 rerun](results/t4/follow-up.md)

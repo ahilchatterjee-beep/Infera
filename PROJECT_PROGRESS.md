@@ -1,5 +1,11 @@
 # Mini LLM inference server
 
+## Layer 34 — Interactive CPU benchmark
+
+[#80](https://github.com/ahilchatterjee-beep/LLM/issues/80) on
+`perf/34-cpu-chat-benchmark` measures one live HTTP stream at a time.
+Compare equal generated counts and finish reasons across configurations.
+
 ## Layer 33 — Infera response controls
 
 [#77](https://github.com/ahilchatterjee-beep/LLM/issues/77) on
