@@ -30,16 +30,17 @@ def encode_recent(tokenizer, prompt, history, budget):
     ids = encode(tokenizer, prompt)[0]
     if not history or len(ids) >= budget:
         return ids
-    # Search by turn count. Count actual template tokens including role headers.
+    # Probe recent pairs first to avoid tokenizing a huge discarded prefix.
     low, high = 1, len(history)
+    count = 1
     while low <= high:
-        count = (low + high) // 2
         candidate = encode(tokenizer, prompt, history[-count:])[0]
         if len(candidate) <= budget:
             ids = candidate
             low = count + 1
         else:
             high = count - 1
+        count = min(count * 2, high) if high == len(history) else (low + high) // 2
     return ids
 
 

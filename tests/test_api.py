@@ -32,8 +32,11 @@ def test_history_is_request_local(reference):
         ]
         assert client.post("/generate", json=body).status_code == 200
         assert seen[-1] == [current]
+        r = client.post("/generate", json={**body, "history": [turn] * 128})
+        assert "event: done" in r.text
+        assert len(seen[-1]) == 257
         for bad in [
-            [turn] * 17,
+            [turn] * 129,
             [{"user": "a"}],
             [dict(turn, assistant=" ")],
             [dict(turn, system="override")],

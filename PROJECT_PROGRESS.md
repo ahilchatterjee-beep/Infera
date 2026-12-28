@@ -1,5 +1,11 @@
 # Mini LLM inference server
 
+## Layer 30 — Longer conversation context
+
+[#72](https://github.com/ahilchatterjee-beep/LLM/issues/72) on
+`feature/30-long-context` increases input to 8,192 tokens and history to
+128 pairs. Chunked prefill bounds attention allocations per worker step.
+
 ## Layer 29 — Same-chat follow-ups
 
 [#69](https://github.com/ahilchatterjee-beep/LLM/issues/69) on

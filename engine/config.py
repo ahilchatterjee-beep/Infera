@@ -4,6 +4,10 @@ import logging
 import os
 from dataclasses import dataclass
 
+MAX_INPUT_TOKENS = 8192
+MAX_MESSAGE_CHARS = 32768
+MAX_HISTORY_TURNS = 128
+
 
 @dataclass(frozen=True)
 class Settings:

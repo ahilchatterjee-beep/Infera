@@ -213,11 +213,13 @@ to the configured server. With local saving enabled, refresh resumes the
 selected chat. New Chat and Playground start without history. Editing or
 regenerating a prompt uses only earlier turns. Replay, failed and interrupted
 responses are excluded. Older messages may remain visible outside the model's
-1,024-token input window.
+8,192-token input window. The engine processes long prompts in 256-token
+chunks, checking cancellation between chunks. Longer inputs take more time
+before the first response token. Output has a separate 512-token allowance.
 
 For API follow-ups, POST an optional `history` array to `/generate` or `/api/generate`.
-Send up to 16 previous exchanges in chronological order, each with nonempty
-`user` and `assistant` strings of up to 16,384 characters each.
+Send up to 128 previous exchanges in chronological order, each with nonempty
+`user` and `assistant` strings of up to 32,768 characters each.
 
 ```json
 {"history":[{"user":"My dog is Pip.","assistant":"Hello Pip!"}],"prompt":"What is my dog's name?"}
@@ -227,7 +229,7 @@ The server keeps no chat session. It formats each turn with the model's role
 markers and drops the oldest whole exchanges until the input fits. The
 current prompt is never trimmed. Omit history for an independent request.
 
-The service rejects prompts over 16,384 characters or 1,024 templated tokens
+The service rejects prompts over 32,768 characters or 8,192 templated tokens
 with HTTP 413. Output limits range from 1 through 512 tokens. Invalid fields
 return 422. A full waiting queue returns 429. Defaults allow 64 waiting and
 8 active requests. Closing the stream removes a waiting request immediately
