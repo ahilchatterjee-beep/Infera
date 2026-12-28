@@ -191,7 +191,7 @@ done if generation fails after the stream starts.
 | JSON field | Accepted values | Default |
 |---|---|---|
 | prompt | Nonblank string within the input limits | Required |
-| max_new_tokens | Integer from 1 to 512 | 32 |
+| max_new_tokens | Integer from 1 to 4,096 | 1,024 |
 | temperature | Finite number at least zero | 0 |
 | top_p | Number greater than zero and at most one | 1 |
 | seed | Integer from zero through 2^63 − 1, or null | null |
@@ -215,7 +215,11 @@ regenerating a prompt uses only earlier turns. Replay, failed and interrupted
 responses are excluded. Older messages may remain visible outside the model's
 8,192-token input window. The engine processes long prompts in 256-token
 chunks, checking cancellation between chunks. Longer inputs take more time
-before the first response token. Output has a separate 512-token allowance.
+before the first response token. Output has a separate allowance of up to
+4,096 tokens. The server and Python engine default to 1,024. The model can
+finish earlier. A final `finish_reason` of `length` means it reached the cap.
+Long answers can take several minutes on CPU. Pass a smaller
+`max_new_tokens` for quick replies.
 
 For API follow-ups, POST an optional `history` array to `/generate` or `/api/generate`.
 Send up to 128 previous exchanges in chronological order, each with nonempty
@@ -230,7 +234,7 @@ markers and drops the oldest whole exchanges until the input fits. The
 current prompt is never trimmed. Omit history for an independent request.
 
 The service rejects prompts over 32,768 characters or 8,192 templated tokens
-with HTTP 413. Output limits range from 1 through 512 tokens. Invalid fields
+with HTTP 413. Output limits range from 1 through 4,096 tokens. Invalid fields
 return 422. A full waiting queue returns 429. Defaults allow 64 waiting and
 8 active requests. Closing the stream removes a waiting request immediately
 or releases its active cache at the next safe iteration boundary.

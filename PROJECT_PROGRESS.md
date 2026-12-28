@@ -1,5 +1,11 @@
 # Mini LLM inference server
 
+## Layer 32 — Longer responses
+
+[#76](https://github.com/ahilchatterjee-beep/LLM/issues/76) on
+`feature/32-long-responses` raises the API and engine output ceiling to
+4,096 tokens with a 1,024-token default. Input remains at 8,192 tokens.
+
 ## Layer 31 — Infera context limits
 
 [#73](https://github.com/ahilchatterjee-beep/LLM/issues/73) on

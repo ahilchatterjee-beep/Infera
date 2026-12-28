@@ -9,7 +9,12 @@ from uuid import uuid4
 
 from engine.batching import next_logits
 from engine.cache import KVCache
-from engine.config import MAX_INPUT_TOKENS, MAX_MESSAGE_CHARS
+from engine.config import (
+    DEFAULT_OUTPUT_TOKENS,
+    MAX_INPUT_TOKENS,
+    MAX_MESSAGE_CHARS,
+    MAX_OUTPUT_TOKENS,
+)
 from engine.decoding import encode_recent, stop_ids
 from engine.loading import load_reference
 from engine.metrics import Metrics
@@ -63,7 +68,11 @@ class Engine:
         reference, tokenizer = load_reference(settings)
         return cls(Qwen2.from_reference(reference), tokenizer, **kwargs)
 
-    def submit(self, prompt, limit=32, sampling=None, *, history=()):
+    def submit(self, prompt, limit=DEFAULT_OUTPUT_TOKENS, sampling=None, *, history=()):
+        if type(limit) is not int or not 1 <= limit <= MAX_OUTPUT_TOKENS:
+            raise ValueError(
+                f"Output limit must be an integer from 1 to {MAX_OUTPUT_TOKENS}"
+            )
         if len(prompt) > MAX_MESSAGE_CHARS:
             raise PromptTooLong(f"Prompt exceeds {MAX_MESSAGE_CHARS} characters")
         budget = min(
@@ -72,10 +81,7 @@ class Engine:
         ids = encode_recent(self.tokenizer, prompt, history, budget)
         if len(ids) > MAX_INPUT_TOKENS:
             raise PromptTooLong(f"Chat input exceeds {MAX_INPUT_TOKENS} tokens")
-        if (
-            not 1 <= limit <= 512
-            or len(ids) + limit > self.model.config.max_position_embeddings
-        ):
+        if len(ids) + limit > self.model.config.max_position_embeddings:
             raise ValueError("Invalid generation length for context window")
         req = Request(ids, limit, Sampler(sampling or Sampling(), self.model.device))
         with self.lock:
