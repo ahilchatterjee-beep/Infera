@@ -76,7 +76,7 @@ export function TopBar() {
               <span className="hidden xl:inline font-mono text-[10.5px] text-[var(--text-muted)] tabular-nums">
                 {isLive && serverMetrics
                   ? `${formatNumber(serverMetrics.tokens_per_second, 1)} tok/s · Q ${serverMetrics.queue_length}/64 · Active ${serverMetrics.active_requests}/8`
-                  : spaceMode ? 'Free ZeroGPU · 512 output tokens' : `${inputLabel} input tokens · 8 active / 64 queue cap`}
+                  : spaceMode ? `Free ZeroGPU · ${outputLabel} output tokens` : `${inputLabel} input tokens · 8 active / 64 queue cap`}
               </span>
             </div>
           </div>
