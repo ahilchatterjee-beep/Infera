@@ -2,7 +2,7 @@ import { Activity, Command, Menu, Moon, SlidersHorizontal, Sun } from 'lucide-re
 import { useInfera } from '../../state/store';
 import type { NavSection } from '../../types/infera';
 import { formatNumber } from '../../utils/format';
-import { inputLabel } from '../../api/contextLimits';
+import { inputLabel, outputLabel } from '../../api/contextLimits';
 import { Badge, Button, DataSourceBadge, DeviceBadge, Modal } from '../ui';
 
 const SECTION_LABELS: Record<NavSection, string> = {
@@ -151,7 +151,7 @@ export function TopBar() {
           </div>
           <div className="flex items-center justify-between border-b border-[var(--border)] pb-2">
             <span className="text-[var(--text-muted)]">Context & Limits</span>
-            <span className="font-mono tabular-nums text-[var(--text-primary)]">{inputLabel} in / 512 out</span>
+            <span className="font-mono tabular-nums text-[var(--text-primary)]">{inputLabel} in / {outputLabel} out</span>
           </div>
           <div className="flex items-center justify-between border-b border-[var(--border)] pb-2">
             <span className="text-[var(--text-muted)]">Batch / Queue Capacity</span>

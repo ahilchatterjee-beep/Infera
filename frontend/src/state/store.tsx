@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { checkHealth, fetchMetrics, resolveApiBase } from '../api/inferaClient';
+import { DEFAULT_OUTPUT_TOKENS, savedOutputLimit } from '../api/contextLimits';
 import { createSeedConversations, RECORDED_RUNS, recordedRunToTokenEvents } from '../data/demoTraces';
 import type {
   AppSettings,
@@ -47,7 +48,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   retryIntervalMs: 6000,
   saveHistoryLocally: true,
   defaultParams: {
-    max_new_tokens: 32,
+    max_new_tokens: DEFAULT_OUTPUT_TOKENS,
     temperature: 0,
     top_p: 1,
     seed: null,
@@ -59,6 +60,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
 const STORAGE_KEY = 'infera.state.v1';
 
 interface PersistedState {
+  outputDefaultMigrated?: boolean;
   activeConversationId?: string;
   conversations: Conversation[];
   settings: AppSettings;
@@ -156,7 +158,13 @@ export function InferaProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = useState<AppSettings>(() => ({
     ...DEFAULT_SETTINGS,
     ...(persisted.settings ?? {}),
-    defaultParams: { ...DEFAULT_SETTINGS.defaultParams, ...(persisted.settings?.defaultParams ?? {}) },
+    defaultParams: {
+      ...DEFAULT_SETTINGS.defaultParams,
+      ...persisted.settings?.defaultParams,
+      max_new_tokens: savedOutputLimit(
+        persisted.settings?.defaultParams?.max_new_tokens, persisted.outputDefaultMigrated
+      ),
+    },
   }));
   const [conversations, setConversations] = useState<Conversation[]>(() =>
     persisted.conversations?.length ? persisted.conversations : createSeedConversations()
@@ -226,7 +234,9 @@ export function InferaProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!settings.saveHistoryLocally) return;
     try {
-      const payload: PersistedState = { activeConversationId, conversations, settings, customPresets, experiments };
+      const payload: PersistedState = {
+        outputDefaultMigrated: true, activeConversationId, conversations, settings, customPresets, experiments,
+      };
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     } catch {
       // Ignore quota errors cleanly.

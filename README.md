@@ -221,6 +221,11 @@ finish earlier. A final `finish_reason` of `length` means it reached the cap.
 Long answers can take several minutes on CPU. Pass a smaller
 `max_new_tokens` for quick replies.
 
+In Infera, open **Generation Settings → Max New Tokens** to change the
+current response limit. **Settings → Inference → Default Max New Tokens** applies to new
+sessions. The previous saved default of 32 is upgraded once to 1,024. If you
+prefer 32, select it again. Other saved limits and custom presets are preserved.
+
 For API follow-ups, POST an optional `history` array to `/generate` or `/api/generate`.
 Send up to 128 previous exchanges in chronological order, each with nonempty
 `user` and `assistant` strings of up to 32,768 characters each.
