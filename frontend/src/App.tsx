@@ -5,6 +5,7 @@ import { StatusBar } from './components/layout/StatusBar';
 import { TopBar } from './components/layout/TopBar';
 import { Card, DataSourceBadge } from './components/ui';
 import { ChatPage } from './pages/ChatPage';
+import { PlaygroundPage } from './pages/PlaygroundPage';
 import { InferaProvider, useInfera } from './state/store';
 
 function PlaceholderSection({ title, issue }: { title: string; issue: string }) {
@@ -31,7 +32,7 @@ function InferaShell() {
       case 'chat':
         return <ChatPage />;
       case 'playground':
-        return <PlaceholderSection title="Inference Playground" issue="feature/21-infera-playground · #50" />;
+        return <PlaygroundPage />;
       case 'dashboard':
         return <PlaceholderSection title="Inference Dashboard" issue="feature/22-infera-dashboard · #51" />;
       case 'engine':
