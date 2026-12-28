@@ -4,10 +4,12 @@ import { Sidebar } from './components/layout/Sidebar';
 import { StatusBar } from './components/layout/StatusBar';
 import { TopBar } from './components/layout/TopBar';
 import { Card, DataSourceBadge } from './components/ui';
+import { BenchmarksPage } from './pages/BenchmarksPage';
 import { ChatPage } from './pages/ChatPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { EngineVizPage } from './pages/EngineVizPage';
 import { PlaygroundPage } from './pages/PlaygroundPage';
+import { TokenInspectorPage } from './pages/TokenInspectorPage';
 import { InferaProvider, useInfera } from './state/store';
 
 function PlaceholderSection({ title, issue }: { title: string; issue: string }) {
@@ -40,9 +42,9 @@ function InferaShell() {
       case 'engine':
         return <EngineVizPage />;
       case 'benchmarks':
-        return <PlaceholderSection title="Benchmarks & Comparisons" issue="feature/24-infera-benchmarks-and-tokens · #53" />;
+        return <BenchmarksPage />;
       case 'tokens':
-        return <PlaceholderSection title="Token Inspector" issue="feature/24-infera-benchmarks-and-tokens · #53" />;
+        return <TokenInspectorPage />;
       case 'settings':
         return <PlaceholderSection title="Settings" issue="feature/25-infera-settings-overlays-and-responsive · #54" />;
     }
