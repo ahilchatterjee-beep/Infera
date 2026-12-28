@@ -64,6 +64,9 @@ class Attention(nn.Module):
             k, v = cache.append(index, k, v)
         k = k.repeat_interleave(self.groups, dim=1)
         v = v.repeat_interleave(self.groups, dim=1)
+        if x.device.type == "cpu" and x.dtype == torch.bfloat16:
+            context = F.scaled_dot_product_attention(q, k, v, attn_mask=mask)
+            return self.o_proj(context.transpose(1, 2).reshape(batch, length, width))
         scores = (q @ k.transpose(-2, -1)) * self.dim**-0.5
         scores.masked_fill_(~mask, torch.finfo(scores.dtype).min)
         probs = scores.softmax(dim=-1, dtype=torch.float32).to(x.dtype)

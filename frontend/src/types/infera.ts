@@ -91,6 +91,8 @@ export interface Conversation {
 }
 
 export interface ServerMetrics {
+  device?: string;
+  precision?: string;
   queue_length: number;
   active_requests: number;
   completed: number;

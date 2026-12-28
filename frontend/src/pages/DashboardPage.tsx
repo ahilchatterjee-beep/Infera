@@ -512,7 +512,7 @@ export function DashboardPage() {
                 <Badge tone="neutral">CPU-only mode healthy</Badge>
               </div>
               <p className="text-xs text-[var(--text-secondary)]">
-                When CUDA is unavailable, the server intentionally runs in FP32 CPU fallback mode. Absent GPU telemetry is normal and not an error.
+                CPU inference supports FP32 and BF16. GPU telemetry is unavailable in CPU mode.
               </p>
               <div className="rounded-[10px] border border-[var(--border)] bg-[var(--surface-elevated)]/60 p-3 text-xs space-y-1.5">
                 <p className="font-medium text-[var(--text-primary)]">Verified historical T4 reference (results/t4/device.csv)</p>

@@ -11,6 +11,8 @@ def test_metrics(reference):
     with TestClient(create_app(lambda: engine)) as client:
         assert client.get("/health").json() == {"status": "ok"}
         empty = client.get("/metrics").json()
+        assert empty["device"] == "cpu"
+        assert empty["precision"] == "float32"
         assert empty["mean_ttft_seconds"] is None
         assert empty["tokens_per_second"] == 0
         client.post("/generate", json={"prompt": "abc", "max_new_tokens": 3})

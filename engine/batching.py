@@ -38,6 +38,10 @@ class Batch:
         self.mask = ((keys <= self.positions[:, :, None]) & valid[:, :, None])[:, None]
 
     def append(self, index, key, value):
+        # A single CPU request already owns the whole row. No peer storage
+        # to detach and no padding to reconstruct after appending the cache.
+        if len(self.caches) == 1 and key.device.type == "cpu" and not self.key_width:
+            return self.caches[0].append(index, key, value)
         packed = []
         for row, (cache, size) in enumerate(zip(self.caches, self.sizes, strict=True)):
             # Copy slices so one long-lived request cannot retain its peers' storage.
