@@ -12,7 +12,7 @@ allowlisted engine sources directly from the ZIP. Rebuild it after any
 engine changes. Keep Space dependencies separate from local requirements.
 
 The custom model loads once at module scope. Each chat turn requests up
-to 60 seconds of GPU time and streams up to 512 generated tokens. Recent
+to 60 seconds of GPU time and streams up to 1,024 generated tokens. Recent
 whole turns fit within the 8192-token input budget. Gradio queues up to
 eight waiting requests. Visitors have [daily quotas](https://huggingface.co/docs/hub/en/spaces-zerogpu).
 This demo uses Gradio chat and its /chat API. The local web client and
@@ -26,7 +26,7 @@ or re-upload a previously validated bundle.
 ## Custom frontend
 
 The Gradio `generate` endpoint takes one JSON string with prompt, history
-(user/assistant pairs), max_new_tokens (1–512), temperature, top_p and
+(user/assistant pairs), max_new_tokens (1–1024), temperature, top_p and
 optional seed. POST it as the sole element of `data` to
 `/gradio_api/call/generate`, then read SSE from the same URL plus
 `/{event_id}`. Each update contains a JSON string with cumulative

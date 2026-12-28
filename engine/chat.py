@@ -14,6 +14,14 @@ from engine.config import (
 from engine.decoding import encode_recent, stop_ids
 from engine.sampling import Sampler, Sampling
 
+HOSTED_MAX_TOKENS = 1024
+
+
+def hosted_limit(value: object) -> int:
+    if type(value) is not int or not 1 <= value <= HOSTED_MAX_TOKENS:
+        raise ValueError(f"Choose a response length from 1 to {HOSTED_MAX_TOKENS}.")
+    return value
+
 
 def stream_chat(model, tokenizer, prompt, history=(), *, limit=256):
     text = ""
@@ -64,10 +72,8 @@ def stream_tokens(model, tokenizer, prompt, history=(), *, limit=256, sampling=N
 def web_duration(request: str) -> int:
     """Reserve GPU seconds by output budget, with extra prefill time for long chats."""
     try:
-        limit = json.loads(request)["max_new_tokens"]
+        limit = hosted_limit(json.loads(request)["max_new_tokens"])
     except (ValueError, TypeError, KeyError):
-        return 10
-    if type(limit) is not int or not 1 <= limit <= 512:
         return 10
     # Allow 10 seconds of overhead plus one second per 12 decode steps.
     prefill = min(7, len(request) // 4096)
