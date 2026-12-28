@@ -115,7 +115,11 @@ def create_app(factory=None, *, ui_dist=UI_DIST):
         engine = api.state.engine
         queued, active = engine.scheduler.counts()
         return dict(
-            engine.metrics.snapshot(), queue_length=queued, active_requests=active
+            engine.metrics.snapshot(),
+            queue_length=queued,
+            active_requests=active,
+            device=engine.model.device.type,
+            precision=str(engine.model.lm_head.weight.dtype).removeprefix("torch."),
         )
 
     @api.post("/api/generate", include_in_schema=False)

@@ -1,5 +1,13 @@
 # Mini LLM inference server
 
+## Layer 35 — Faster CPU chat
+
+[#81](https://github.com/ahilchatterjee-beep/LLM/issues/81) on
+`perf/35-cpu-inference` adds opt-in BF16, CPU scaled dot product attention
+in that mode, and a single-row cache fast path. The 550-token HTTP workload
+took 46.61 s versus 79.05 s on the previous FP32 server on the same laptop.
+See [method and limitations](results/chat_cpu.md).
+
 ## Layer 34 — Interactive CPU benchmark
 
 [#80](https://github.com/ahilchatterjee-beep/LLM/issues/80) on

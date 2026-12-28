@@ -84,7 +84,10 @@ export function TopBar() {
         {/* Right actions */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <div className="hidden xl:flex items-center gap-1.5">
-            <DeviceBadge device={isLive ? 'Local Server' : 'Offline'} precision={isLive ? 'Active' : 'Replay'} />
+            <DeviceBadge
+              device={isLive ? serverMetrics?.device?.toUpperCase() ?? 'Local Server' : 'Offline'}
+              precision={isLive ? serverMetrics?.precision?.toUpperCase() ?? 'Active' : 'Replay'}
+            />
             <DataSourceBadge mode={isLive ? 'live' : 'replay'} compact />
           </div>
 
@@ -147,7 +150,9 @@ export function TopBar() {
           </div>
           <div className="flex items-center justify-between border-b border-[var(--border)] pb-2">
             <span className="text-[var(--text-muted)]">Precision</span>
-            <span className="font-mono text-[var(--text-primary)]">FP32 (CPU) / FP16 (CUDA)</span>
+            <span className="font-mono text-[var(--text-primary)]">
+              {isLive ? serverMetrics?.precision?.toUpperCase() ?? 'Unavailable' : 'Offline'}
+            </span>
           </div>
           <div className="flex items-center justify-between border-b border-[var(--border)] pb-2">
             <span className="text-[var(--text-muted)]">Context & Limits</span>

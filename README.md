@@ -38,6 +38,29 @@ Check [health](http://127.0.0.1:8000/health) and open
 [interactive API docs](http://127.0.0.1:8000/docs) after startup.
 Keep the service on loopback. It has no authentication or TLS.
 
+### Faster CPU chat on Ryzen 7 8840HS
+
+After the initial download and UI build, start the combined app on
+[port 8001](http://127.0.0.1:8001/) from the project root in PowerShell.
+
+```powershell
+$env:HF_HUB_OFFLINE = "1"
+.\.venv\Scripts\python.exe -m server.fast_cpu
+```
+
+This launcher selects CPU BF16 and eight OpenMP threads for this process.
+For Vite use `--port 8000`. Use `--threads N` to tune a different CPU.
+The equivalent environment settings for uvicorn are `LLM_DEVICE=cpu`,
+`LLM_CPU_DTYPE=bfloat16` and `OMP_NUM_THREADS=8`. Check `/metrics` for
+`device` and `precision`. The normal uvicorn command keeps FP32 on CPU.
+Use that path for reference comparisons or if BF16 is slower on your CPU.
+BF16 can change generated text. The pinned checkpoint, chat template and
+input/output limits are unchanged.
+
+On the Ryzen laptop the [550-token comparison](results/chat_cpu.md) took
+46.61 seconds with this launcher profile versus 79.05 seconds on the
+previous four-thread FP32 server.
+
 ## Architecture
 
 ```mermaid
@@ -86,7 +109,7 @@ The first run requires internet access and roughly 1 GB of cache space.
 For subsequent offline runs set `HF_HUB_OFFLINE=1` after a successful download.
 
 Auto mode uses CUDA device 0 in float16 if available, otherwise CPU in
-float32. On Kaggle set `CUDA_VISIBLE_DEVICES=0` and `LLM_DEVICE=cuda`
+the selected precision (float32 by default). On Kaggle set `CUDA_VISIBLE_DEVICES=0` and `LLM_DEVICE=cuda`
 before starting Python. Explicit CUDA mode fails if the GPU is unavailable.
 Loading on CUDA disables PyTorch's reduced-precision FP16 matrix reductions
 for that process. Weights remain float16. This prevents a greedy token
