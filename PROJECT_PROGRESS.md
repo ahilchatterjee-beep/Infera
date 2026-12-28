@@ -1,5 +1,11 @@
 # Mini LLM inference server
 
+## Layer 38 — Hugging Face ZeroGPU
+
+[#88](https://github.com/ahilchatterjee-beep/LLM/issues/88) on
+feature/38-zerogpu-space adds the [Gradio deployment](deploy/zerogpu/README.md)
+for Infera using the custom engine and a 60-second allocation per turn.
+
 ## Layer 37 — Request-scoped generation
 
 [#87](https://github.com/ahilchatterjee-beep/LLM/issues/87) on
