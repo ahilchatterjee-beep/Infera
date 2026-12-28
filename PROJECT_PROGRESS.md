@@ -1,5 +1,11 @@
 # Mini LLM inference server
 
+## Layer 28 — Conversation history API
+
+[#68](https://github.com/ahilchatterjee-beep/LLM/issues/68) on
+`feature/28-chat-history-api` adds optional request-local history and
+token-budget tests for keeping only recent whole exchanges.
+
 ## Layer 27 — Infera integration
 
 [Issue #66](https://github.com/ahilchatterjee-beep/LLM/issues/66) on

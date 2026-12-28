@@ -16,9 +16,16 @@ from engine.inference import Engine, PromptTooLong
 from engine.sampling import Sampling
 
 
+class Turn(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, str_strip_whitespace=True)
+    user: str = Field(min_length=1, max_length=16384)
+    assistant: str = Field(min_length=1, max_length=16384)
+
+
 class Generate(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False, strict=True)
     prompt: str = Field(min_length=1)
+    history: list[Turn] = Field(default_factory=list, max_length=16)
     max_new_tokens: int = Field(default=32, ge=1, le=512)
     temperature: float = Field(default=0, ge=0)
     top_p: float = Field(default=1, gt=0, le=1)
@@ -113,6 +120,7 @@ def create_app(factory=None, *, ui_dist=UI_DIST):
                 body.prompt,
                 body.max_new_tokens,
                 Sampling(body.temperature, body.top_p, body.seed),
+                history=[(turn.user, turn.assistant) for turn in body.history],
             )
         except PromptTooLong as exc:
             raise HTTPException(413, str(exc)) from exc

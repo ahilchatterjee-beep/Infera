@@ -9,15 +9,38 @@ from engine.config import Settings
 from engine.loading import load_reference
 
 
-def encode(tokenizer, prompt):
+def encode(tokenizer, prompt, history=()):
     if not prompt.strip():
         raise ValueError("Prompt must contain text")
+    messages = []
+    for user, assistant in history:
+        messages.append({"role": "user", "content": user})
+        messages.append({"role": "assistant", "content": assistant})
+    messages.append({"role": "user", "content": prompt})
     return tokenizer.apply_chat_template(
-        [{"role": "user", "content": prompt}],
+        messages,
         tokenize=True,
         add_generation_prompt=True,
         return_tensors="pt",
     )
+
+
+def encode_recent(tokenizer, prompt, history, budget):
+    """Keep the longest suffix of whole turns that fits the templated input."""
+    ids = encode(tokenizer, prompt)[0]
+    if not history or len(ids) >= budget:
+        return ids
+    # Search by turn count. Count actual template tokens including role headers.
+    low, high = 1, len(history)
+    while low <= high:
+        count = (low + high) // 2
+        candidate = encode(tokenizer, prompt, history[-count:])[0]
+        if len(candidate) <= budget:
+            ids = candidate
+            low = count + 1
+        else:
+            high = count - 1
+    return ids
 
 
 def stop_ids(model):
