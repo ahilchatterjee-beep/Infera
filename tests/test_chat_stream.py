@@ -42,3 +42,23 @@ def test_stream_history_stop_and_limits(reference, monkeypatch):
         list(chat.stream_chat(model, tok, "x", limit=0))
     with pytest.raises(ValueError):
         list(chat.stream_chat(model, tok, "x" * 8193))
+
+
+def test_web_tokens_match_chat(reference):
+    model = Qwen2.from_reference(reference)
+    model.generation_config.eos_token_id = []
+    tok = TinyTokenizer()
+    expected = cached_greedy(model, encode(tok, "hi"), 5)
+    events = list(chat.stream_tokens(model, tok, "hi", limit=5))
+    assert [token for token, _ in events] == expected
+    assert "".join(fragment for _, fragment in events) == tok.decode(expected)
+
+
+def test_stream_incomplete_unicode(reference, monkeypatch):
+    model = Qwen2.from_reference(reference)
+    model.generation_config.eos_token_id = []
+    tok = TinyTokenizer()
+    monkeypatch.setattr(
+        tok, "decode", lambda ids, **kw: "\ufffd" if len(ids) == 1 else "🌐"
+    )
+    assert [s for _, s in chat.stream_tokens(model, tok, "hi", limit=2)] == ["", "🌐"]

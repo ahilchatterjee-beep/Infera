@@ -22,3 +22,13 @@ After the build reaches Running, send "My name is Mira", then "What is
 my name?" in the same chat. Check streamed text and start a fresh chat
 to verify isolation. For rollback, revert the upload commit in the Space
 or re-upload a previously validated bundle.
+
+## Custom frontend
+
+The Gradio `generate` endpoint takes one JSON string with prompt, history
+(user/assistant pairs), max_new_tokens (1–512), temperature, top_p and
+optional seed. POST it as the sole element of `data` to
+`/gradio_api/call/generate`, then read SSE from the same URL plus
+`/{event_id}`. Each update contains a JSON string with cumulative
+[token ID, text fragment] pairs. Consume only new pairs. The final
+snapshot includes finish_reason. No browser credentials are needed.

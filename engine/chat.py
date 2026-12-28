@@ -14,7 +14,15 @@ from engine.sampling import Sampler, Sampling
 
 
 def stream_chat(model, tokenizer, prompt, history=(), *, limit=256):
-    """Yield cumulative text. No worker or conversation state outlives the call."""
+    text = ""
+    for _, fragment in stream_tokens(model, tokenizer, prompt, history, limit=limit):
+        if fragment:
+            text += fragment
+            yield text
+
+
+def stream_tokens(model, tokenizer, prompt, history=(), *, limit=256, sampling=None):
+    """Yield actual token IDs and Unicode-safe deltas."""
     if type(limit) is not int or not 1 <= limit <= MAX_OUTPUT_TOKENS:
         raise ValueError("Invalid response length")
     history = history[-MAX_HISTORY_TURNS:]
@@ -27,8 +35,9 @@ def stream_chat(model, tokenizer, prompt, history=(), *, limit=256):
     if len(row) > budget:
         raise ValueError("Prompt exceeds the context window")
     stops = stop_ids(model)
-    sample = Sampler(Sampling(), model.device)
+    sample = Sampler(sampling or Sampling(), model.device)
     tokens = []
+    emitted = 0
     cache = KVCache()
     try:
         while row.numel() > PREFILL_CHUNK:
@@ -42,8 +51,9 @@ def stream_chat(model, tokenizer, prompt, history=(), *, limit=256):
             text = tokenizer.decode(
                 tokens, skip_special_tokens=True, clean_up_tokenization_spaces=False
             )
-            if not text.endswith("\ufffd"):
-                yield text
+            stable = text.rstrip("\ufffd")
+            yield token, stable[emitted:]
+            emitted = len(stable)
             row = row.new_tensor([token])
     finally:
         cache.clear()

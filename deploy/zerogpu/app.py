@@ -1,5 +1,6 @@
 """Infera on Hugging Face Gradio 6 / ZeroGPU."""
 
+import json
 import sys
 from pathlib import Path
 
@@ -10,10 +11,11 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 
 sys.path.insert(0, str(Path(__file__).with_name("engine.zip")))
 
-from engine.chat import stream_chat  # noqa: E402
+from engine.chat import stream_chat, stream_tokens  # noqa: E402
 from engine.config import MAX_HISTORY_TURNS  # noqa: E402
 from engine.loading import MODEL, REVISION  # noqa: E402
 from engine.model import Qwen2  # noqa: E402
+from engine.sampling import Sampling  # noqa: E402
 
 
 def load_model(device):
@@ -59,8 +61,39 @@ def respond(message, history):
         raise gr.Error(str(exc)) from exc
 
 
+@spaces.GPU(duration=60)
+def generate(request: str) -> str:
+    """Stream cumulative JSON snapshots so clients can recover skipped updates."""
+    torch.backends.cuda.matmul.allow_fp16_reduced_precision_reduction = False
+    try:
+        body = json.loads(request)
+        limit = body["max_new_tokens"]
+        history = body.get("history", [])
+        if type(limit) is not int or not 1 <= limit <= 512:
+            raise ValueError("Choose a response length from 1 to 512.")
+        if not isinstance(history, list) or len(history) > MAX_HISTORY_TURNS:
+            raise ValueError("Invalid chat history.")
+        pairs = [(turn["user"], turn["assistant"]) for turn in history]
+        if not isinstance(body["prompt"], str) or not all(
+            isinstance(text, str) for pair in pairs for text in pair
+        ):
+            raise ValueError("Text messages only.")
+        sampling = Sampling(body["temperature"], body["top_p"], body.get("seed"))
+        tokens = []
+        for token in stream_tokens(
+            model, tokenizer, body["prompt"], pairs, limit=limit, sampling=sampling
+        ):
+            tokens.append(token)
+            if len(tokens) == 1 or len(tokens) % 8 == 0:
+                yield json.dumps({"tokens": tokens})
+        reason = "length" if len(tokens) == limit else "stop"
+        yield json.dumps({"tokens": tokens, "finish_reason": reason})
+    except (TypeError, KeyError, ValueError):
+        yield json.dumps({"error": "Check prompt length and sampling settings."})
+
+
 def interface():
-    return gr.ChatInterface(
+    demo = gr.ChatInterface(
         respond,
         title="Infera",
         description=(
@@ -70,7 +103,10 @@ def interface():
         ),
         api_name="chat",
         concurrency_limit=1,
-    ).queue(max_size=8)
+    )
+    with demo:
+        gr.api(generate, api_name="generate", concurrency_limit=1)
+    return demo.queue(max_size=8)
 
 
 if __name__ == "__main__":
