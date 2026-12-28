@@ -1,5 +1,11 @@
 # Mini LLM inference server
 
+## Layer 39 — ZeroGPU web API
+
+[#91](https://github.com/ahilchatterjee-beep/LLM/issues/91) on
+feature/39-zerogpu-web adds a stateless generation endpoint with explicit
+history, sampling and real token IDs alongside the Gradio chat.
+
 ## Layer 38 — Hugging Face ZeroGPU
 
 [#88](https://github.com/ahilchatterjee-beep/LLM/issues/88) on
