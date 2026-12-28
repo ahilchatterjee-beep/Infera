@@ -2,7 +2,7 @@ import { useInfera } from '../../state/store';
 import { formatNumber } from '../../utils/format';
 
 export function StatusBar() {
-  const { settings, connectionStatus, serverMetrics, params } = useInfera();
+  const { settings, connectionStatus, serverMetrics, params, apiBase } = useInfera();
   if (!settings.showStatusBar) return null;
 
   const isLive = connectionStatus === 'connected';
@@ -17,7 +17,7 @@ export function StatusBar() {
                 : 'h-1.5 w-1.5 rounded-full bg-[var(--info)]'
             }
           />
-          {isLive ? 'LIVE http://127.0.0.1:8000' : 'OFFLINE · REPLAY TRACE READY'}
+          {isLive ? `LIVE ${apiBase === '/api' ? window.location.origin + apiBase : apiBase}` : 'OFFLINE · REPLAY TRACE READY'}
         </span>
         <span className="text-[var(--border-strong)]">|</span>
         <span>preset:{params.preset}</span>

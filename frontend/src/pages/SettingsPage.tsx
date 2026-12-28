@@ -458,7 +458,7 @@ export function SettingsPage() {
                 GitHub Repository <ExternalLink className="h-3.5 w-3.5" />
               </a>
               <a
-                href="http://127.0.0.1:8000/docs"
+                href={settings.useDevProxy ? '/docs' : `${resolveApiBase(settings.backendUrl, false)}/docs`}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1.5 rounded-[8px] border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"

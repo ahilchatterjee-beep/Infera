@@ -70,6 +70,7 @@ export function Sidebar() {
     deleteConversation,
     connectionStatus,
     settings,
+    apiBase,
     setShortcutsOpen,
   } = useInfera();
   const { pushToast } = useToast();
@@ -181,7 +182,7 @@ export function Sidebar() {
               <span className={cn('h-2 w-2 rounded-full shrink-0', statusColor, connectionStatus === 'connected' && 'animate-infera-live-dot')} />
               <div className="min-w-0 flex-1">
                 <p className="truncate font-mono text-[11px] font-medium text-[var(--text-primary)]">
-                  {settings.backendUrl.replace(/^https?:\/\//, '')}
+                  {apiBase === '/api' ? window.location.host + apiBase : apiBase.replace(/^https?:\/\//, '')}
                 </p>
                 <p className="text-[10.5px] text-[var(--text-muted)]">{statusLabel}</p>
               </div>

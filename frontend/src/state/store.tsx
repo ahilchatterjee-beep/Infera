@@ -179,7 +179,7 @@ export function InferaProvider({ children }: { children: React.ReactNode }) {
   const [previousParams, setPreviousParams] = useState<GenerationParams>(settings.defaultParams);
 
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>('checking');
-  const [connectionDetail, setConnectionDetail] = useState('Checking http://127.0.0.1:8000/health…');
+  const [connectionDetail, setConnectionDetail] = useState('Checking server health…');
   const [lastConnectedAt, setLastConnectedAt] = useState<string | null>(null);
   const [demoModeForced, setDemoModeForced] = useState(false);
   const [serverMetrics, setServerMetrics] = useState<ServerMetrics | null>(null);

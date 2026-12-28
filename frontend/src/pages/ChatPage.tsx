@@ -431,7 +431,7 @@ export function ChatPage() {
           <span className="inline-flex items-center gap-2">
             <WifiOff className="h-3.5 w-3.5 text-[var(--info)] shrink-0" />
             <span>
-              Local server at <code className="font-mono">{settings.backendUrl}</code> is offline — Replay mode active using verified{' '}
+              Cannot reach <code className="font-mono">{apiBase}</code> — Replay mode active using verified{' '}
               <code className="font-mono">demo/trace.json</code>.
             </span>
           </span>
