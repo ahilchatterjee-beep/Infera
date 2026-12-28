@@ -11,7 +11,7 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 
 sys.path.insert(0, str(Path(__file__).with_name("engine.zip")))
 
-from engine.chat import stream_chat, stream_tokens  # noqa: E402
+from engine.chat import stream_chat, stream_tokens, web_duration  # noqa: E402
 from engine.config import MAX_HISTORY_TURNS  # noqa: E402
 from engine.loading import MODEL, REVISION  # noqa: E402
 from engine.model import Qwen2  # noqa: E402
@@ -61,7 +61,7 @@ def respond(message, history):
         raise gr.Error(str(exc)) from exc
 
 
-@spaces.GPU(duration=60)
+@spaces.GPU(duration=web_duration)
 def generate(request: str) -> str:
     """Stream cumulative JSON snapshots so clients can recover skipped updates."""
     torch.backends.cuda.matmul.allow_fp16_reduced_precision_reduction = False

@@ -32,3 +32,5 @@ optional seed. POST it as the sole element of `data` to
 `/{event_id}`. Each update contains a JSON string with cumulative
 [token ID, text fragment] pairs. Consume only new pairs. The final
 snapshot includes finish_reason. No browser credentials are needed.
+
+The web API reserves 11–60 seconds based on output length and input size. The native chat retains 60 seconds. ZeroGPU can require additional quota for anonymous access.
