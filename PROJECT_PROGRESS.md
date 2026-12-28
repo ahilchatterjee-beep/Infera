@@ -1,5 +1,11 @@
 # Mini LLM inference server
 
+## Layer 42 — Longer ZeroGPU replies
+
+[#99](https://github.com/ahilchatterjee-beep/LLM/issues/99) on
+feature/42-longer-zerogpu-replies raises the shared Space and web limit to
+1,024 tokens. The 60-second runtime ceiling and local limits stay unchanged.
+
 ## Layer 40 — Infera on Vercel Hobby
 
 [#92](https://github.com/ahilchatterjee-beep/LLM/issues/92) on

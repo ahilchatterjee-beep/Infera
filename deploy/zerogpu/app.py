@@ -11,7 +11,13 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 
 sys.path.insert(0, str(Path(__file__).with_name("engine.zip")))
 
-from engine.chat import stream_chat, stream_tokens, web_duration  # noqa: E402
+from engine.chat import (  # noqa: E402
+    HOSTED_MAX_TOKENS,
+    hosted_limit,
+    stream_chat,
+    stream_tokens,
+    web_duration,
+)
 from engine.config import MAX_HISTORY_TURNS  # noqa: E402
 from engine.loading import MODEL, REVISION  # noqa: E402
 from engine.model import Qwen2  # noqa: E402
@@ -56,7 +62,9 @@ def turns(history):
 def respond(message, history):
     torch.backends.cuda.matmul.allow_fp16_reduced_precision_reduction = False
     try:
-        yield from stream_chat(model, tokenizer, message, turns(history), limit=512)
+        yield from stream_chat(
+            model, tokenizer, message, turns(history), limit=HOSTED_MAX_TOKENS
+        )
     except ValueError as exc:
         raise gr.Error(str(exc)) from exc
 
@@ -67,10 +75,8 @@ def generate(request: str) -> str:
     torch.backends.cuda.matmul.allow_fp16_reduced_precision_reduction = False
     try:
         body = json.loads(request)
-        limit = body["max_new_tokens"]
+        limit = hosted_limit(body["max_new_tokens"])
         history = body.get("history", [])
-        if type(limit) is not int or not 1 <= limit <= 512:
-            raise ValueError("Choose a response length from 1 to 512.")
         if not isinstance(history, list) or len(history) > MAX_HISTORY_TURNS:
             raise ValueError("Invalid chat history.")
         pairs = [(turn["user"], turn["assistant"]) for turn in history]
@@ -98,7 +104,8 @@ def interface():
         title="Infera",
         description=(
             "Qwen2-0.5B-Instruct · Custom PyTorch engine · Free ZeroGPU demo\n\n"
-            "Replies stream up to 512 tokens. GPU queues and daily limits apply. "
+            f"Up to {HOSTED_MAX_TOKENS:,} tokens per reply within 60 GPU seconds. "
+            "Queues and daily limits apply. "
             "Avoid sharing sensitive information."
         ),
         api_name="chat",
