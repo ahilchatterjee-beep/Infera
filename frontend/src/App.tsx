@@ -3,30 +3,16 @@ import { GenerationDrawer } from './components/layout/GenerationDrawer';
 import { Sidebar } from './components/layout/Sidebar';
 import { StatusBar } from './components/layout/StatusBar';
 import { TopBar } from './components/layout/TopBar';
-import { Card, DataSourceBadge } from './components/ui';
+import { CommandPalette } from './components/overlays/CommandPalette';
+import { ShortcutsModal } from './components/overlays/ShortcutsModal';
 import { BenchmarksPage } from './pages/BenchmarksPage';
 import { ChatPage } from './pages/ChatPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { EngineVizPage } from './pages/EngineVizPage';
 import { PlaygroundPage } from './pages/PlaygroundPage';
+import { SettingsPage } from './pages/SettingsPage';
 import { TokenInspectorPage } from './pages/TokenInspectorPage';
 import { InferaProvider, useInfera } from './state/store';
-
-function PlaceholderSection({ title, issue }: { title: string; issue: string }) {
-  return (
-    <div className="h-full overflow-y-auto p-6 md:p-10">
-      <Card className="mx-auto max-w-2xl space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold">{title}</h2>
-          <DataSourceBadge mode="future" />
-        </div>
-        <p className="text-sm text-[var(--text-secondary)]">
-          Implemented in the next stacked branch ({issue}).
-        </p>
-      </Card>
-    </div>
-  );
-}
 
 function InferaShell() {
   const { activeSection, resolvedTheme, settings, backdropActivity } = useInfera();
@@ -46,7 +32,7 @@ function InferaShell() {
       case 'tokens':
         return <TokenInspectorPage />;
       case 'settings':
-        return <PlaceholderSection title="Settings" issue="feature/25-infera-settings-overlays-and-responsive · #54" />;
+        return <SettingsPage />;
     }
   };
 
@@ -70,6 +56,9 @@ function InferaShell() {
         </div>
         <StatusBar />
       </div>
+
+      <CommandPalette />
+      <ShortcutsModal />
     </div>
   );
 }
