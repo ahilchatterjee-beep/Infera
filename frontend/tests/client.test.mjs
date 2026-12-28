@@ -92,6 +92,9 @@ test('only the newest 128 exchanges are sent and independent requests omit histo
 });
 
 test('same origin and explicit API base', () => {
+  for (const proxy of [true, false]) {
+    assert.equal(client.resolveApiBase('http://localhost:8000', proxy, 'https://api.example.org'), 'https://api.example.org/api');
+  }
   assert.equal(client.resolveApiBase('http://localhost:8000', true), '/api');
   assert.equal(client.resolveApiBase('http://localhost:8000/', false), 'http://localhost:8000');
 });

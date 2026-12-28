@@ -1,5 +1,30 @@
 # Mini LLM inference server
 
+## Layer 39 — ZeroGPU web API
+
+[#91](https://github.com/ahilchatterjee-beep/LLM/issues/91) on
+feature/39-zerogpu-web adds a stateless generation endpoint with explicit
+history, sampling and real token IDs alongside the Gradio chat.
+
+## Layer 38 — Hugging Face ZeroGPU
+
+[#88](https://github.com/ahilchatterjee-beep/LLM/issues/88) on
+feature/38-zerogpu-space adds the [Gradio deployment](deploy/zerogpu/README.md)
+for Infera using the custom engine and a 60-second allocation per turn.
+
+## Layer 37 — Request-scoped generation
+
+[#87](https://github.com/ahilchatterjee-beep/LLM/issues/87) on
+feature/37-zerogpu-engine streams custom Qwen2 responses with a private
+KV cache and no persistent worker for on-demand GPUs.
+
+## Layer 36 — Public demo preparation
+
+[#85](https://github.com/ahilchatterjee-beep/LLM/issues/85) on
+`feature/36-free-demo-hosting` adds a static UI build and an example
+[deployment configuration](deploy/README.md). Account verification,
+ARM validation and live deployment remain separate steps.
+
 ## Layer 35 — Faster CPU chat
 
 [#81](https://github.com/ahilchatterjee-beep/LLM/issues/81) on

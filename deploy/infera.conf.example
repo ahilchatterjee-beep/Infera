@@ -1,0 +1,47 @@
+# Include inside nginx's http context. Replace all three example origins.
+map $http_origin $infera_origin {
+    default "";
+    "https://infera.example.vercel.app" $http_origin;
+    "https://example-infera.hf.space" $http_origin;
+}
+limit_req_zone $binary_remote_addr zone=infera_chat:1m rate=6r/m;
+limit_req_zone $binary_remote_addr zone=infera_status:1m rate=3r/s;
+limit_conn_zone $binary_remote_addr zone=infera_client:1m;
+limit_conn_zone $server_name zone=infera_total:1m;
+
+server {
+    listen 443 ssl;
+    server_name api.example.org;
+    ssl_certificate /etc/letsencrypt/live/api.example.org/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/api.example.org/privkey.pem;
+    if ($infera_origin = "") { return 403; }
+    add_header Access-Control-Allow-Origin $infera_origin always;
+    add_header Access-Control-Allow-Methods "GET, POST, OPTIONS" always;
+    add_header Access-Control-Allow-Headers "Content-Type" always;
+    add_header Access-Control-Max-Age 600 always;
+    add_header Vary Origin always;
+    limit_req_status 429;
+    limit_conn_status 429;
+    client_max_body_size 256k;
+    proxy_buffering off;
+    proxy_read_timeout 600s;
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+
+    location = /api/generate {
+        if ($request_method = OPTIONS) { return 204; }
+        if ($request_method != POST) { return 405; }
+        limit_req zone=infera_chat burst=2 nodelay;
+        limit_conn infera_client 1;
+        limit_conn infera_total 2;
+        proxy_pass http://127.0.0.1:8000/api/generate;
+    }
+    location ~ ^/api/(health|metrics)$ {
+        if ($request_method != GET) { return 405; }
+        limit_req zone=infera_status burst=6 nodelay;
+        proxy_pass http://127.0.0.1:8000;
+    }
+    location / { return 404; }
+}

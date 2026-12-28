@@ -14,7 +14,7 @@ import {
   Square,
   Trash2,
 } from 'lucide-react';
-import { streamGenerate, streamRecordedReplay } from '../api/inferaClient';
+import { publicOrigin, streamGenerate, streamRecordedReplay } from '../api/inferaClient';
 import { inputLabel, MAX_OUTPUT_TOKENS } from '../api/contextLimits';
 import { RECORDED_RUNS } from '../data/demoTraces';
 import { useInfera } from '../state/store';
@@ -354,6 +354,7 @@ while (true) {
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[var(--text-muted)] tabular-nums">
+              {publicOrigin && <span>Public demo · Avoid sensitive information in prompts.</span>}
               <span>{prompt.length} chars · ~{estimateTokens(prompt)} est. tokens (max {inputLabel})</span>
               <button
                 type="button"

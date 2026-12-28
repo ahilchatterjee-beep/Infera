@@ -22,7 +22,10 @@ export function chatHistory(messages: ChatMessage[], end = messages.length): Tur
   return turns.reverse();
 }
 
-export function resolveApiBase(backendUrl: string, useDevProxy: boolean): string {
+export const publicOrigin = import.meta.env.VITE_PUBLIC_API_ORIGIN;
+
+export function resolveApiBase(backendUrl: string, useDevProxy: boolean, origin = publicOrigin): string {
+  if (origin) return origin + '/api';
   // Vite proxies this path. FastAPI serves it directly for the built UI.
   if (useDevProxy) {
     return '/api';

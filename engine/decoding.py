@@ -20,6 +20,7 @@ def encode(tokenizer, prompt, history=()):
     return tokenizer.apply_chat_template(
         messages,
         tokenize=True,
+        return_dict=False,
         add_generation_prompt=True,
         return_tensors="pt",
     )

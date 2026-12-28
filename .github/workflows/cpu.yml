@@ -25,6 +25,9 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - run: npm run build:public
+        env:
+          VITE_PUBLIC_API_ORIGIN: https://api.example.org
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
