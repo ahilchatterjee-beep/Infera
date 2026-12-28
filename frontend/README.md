@@ -48,3 +48,21 @@ Open `http://localhost:5173`.
 ## Security Note
 
 The local FastAPI server has **no authentication and no TLS**. Keep `backendUrl` bound to loopback (`127.0.0.1`) unless placed behind a secured reverse proxy.
+
+## Vercel Hobby and ZeroGPU
+
+Run `npm ci` and `npm run build:vercel` from this directory. Publish
+only the contents of `dist-vercel` as a static Vercel project, without
+a build command or framework preset. Keep project linkage outside
+the build output because Vite empties the output directory. To update
+production, copy the assets and index into the linked staging directory
+and run `vercel deploy --prod` there. GitHub merges alone do not deploy.
+
+The browser talks directly to the public [Infera Space](https://huggingface.co/spaces/Ahilgotlost/Infera).
+There are no tokens, server functions or paid inference APIs. Requests
+are anonymous and subject to ZeroGPU capacity and daily quota. Recent
+completed turns go to the Space with each prompt. Replies are capped
+at 512 tokens. The inspector shows normalized events and browser timing,
+including grouped token updates and queue time. Server telemetry is
+unavailable. To verify live recall set `INFERA_TEST_SPACE=1` before
+running `npm test`. Local builds continue to use the FastAPI adapter.

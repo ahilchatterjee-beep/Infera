@@ -1,5 +1,12 @@
 # Mini LLM inference server
 
+## Layer 40 — Infera on Vercel Hobby
+
+[#92](https://github.com/ahilchatterjee-beep/LLM/issues/92) on
+feature/40-vercel-frontend connects the static [frontend](frontend/README.md)
+to the public ZeroGPU generation API. The live client test verified
+conversation recall and token IDs.
+
 ## Layer 39 — ZeroGPU web API
 
 [#91](https://github.com/ahilchatterjee-beep/LLM/issues/91) on

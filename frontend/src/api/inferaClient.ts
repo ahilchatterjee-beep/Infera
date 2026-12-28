@@ -1,3 +1,4 @@
+import { requestSpace, SPACE, spaceBase, unpackSpace } from './space';
 import type { ChatMessage, GenerationParams, ServerMetrics, TokenEvent } from '../types/infera';
 import { RECORDED_RUNS } from '../data/demoTraces';
 import { HISTORY_TURNS, MESSAGE_CHARS, charLabel, inputLabel } from './contextLimits';
@@ -25,6 +26,7 @@ export function chatHistory(messages: ChatMessage[], end = messages.length): Tur
 export const publicOrigin = import.meta.env.VITE_PUBLIC_API_ORIGIN;
 
 export function resolveApiBase(backendUrl: string, useDevProxy: boolean, origin = publicOrigin): string {
+  if (origin === SPACE) return spaceBase;
   if (origin) return origin + '/api';
   // Vite proxies this path. FastAPI serves it directly for the built UI.
   if (useDevProxy) {
@@ -38,11 +40,16 @@ export async function checkHealth(baseUrl: string, timeoutMs = 4000): Promise<{ 
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);
   const start = performance.now();
   try {
-    const res = await fetch(`${baseUrl}/health`, { signal: controller.signal });
+    const space = baseUrl === spaceBase;
+    const res = await fetch(space ? baseUrl + '/info' : `${baseUrl}/health`, { signal: controller.signal });
     const latencyMs = Math.round(performance.now() - start);
     const data = await res.json().catch(() => null);
     if (!res.ok) {
       return { ok: false, statusText: `HTTP ${res.status}`, latencyMs, raw: data };
+    }
+    if (space) {
+      const ok = Boolean(data?.named_endpoints?.['/generate']);
+      return { ok, statusText: ok ? 'ZeroGPU' : 'Space starting', latencyMs };
     }
     return { ok: data?.status === 'ok', statusText: data?.status ?? 'Invalid health response', latencyMs, raw: data };
   } catch (err) {
@@ -58,6 +65,7 @@ export async function checkHealth(baseUrl: string, timeoutMs = 4000): Promise<{ 
 }
 
 export async function fetchMetrics(baseUrl: string, timeoutMs = 4000): Promise<ServerMetrics | null> {
+  if (baseUrl === spaceBase) return null;
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -117,9 +125,10 @@ export async function streamGenerate(
     seed: params.seed,
   };
 
+  const space = baseUrl === spaceBase;
   let res: Response;
   try {
-    res = await fetch(`${baseUrl}/generate`, {
+    res = space ? await requestSpace(body, signal) : await fetch(`${baseUrl}/generate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
@@ -128,7 +137,7 @@ export async function streamGenerate(
   } catch (err) {
     if (signal.aborted) return;
     callbacks.onError(
-      'Unable to reach the local inference server.',
+      space ? 'Could not reach Hugging Face. Retry when the Space is ready.' : 'Unable to reach the local inference server.',
       err instanceof Error ? err.message : String(err)
     );
     return;
@@ -137,7 +146,9 @@ export async function streamGenerate(
   if (!res.ok) {
     const payload = await res.json().catch(() => null);
     const detail = payload?.detail ? String(payload.detail) : `HTTP ${res.status} ${res.statusText}`;
-    if (res.status === 413) {
+    if (space) {
+      callbacks.onError('ZeroGPU is busy or unavailable. Please retry shortly.', detail);
+    } else if (res.status === 413) {
       callbacks.onError(`Shorten this prompt to fit ${charLabel} characters and ${inputLabel} tokens including formatting.`, detail);
     } else if (res.status === 429) {
       callbacks.onError('Waiting queue is full (default capacity: 64 requests). Retry shortly.', detail);
@@ -160,7 +171,7 @@ export async function streamGenerate(
   const decoder = new TextDecoder();
   let buffer = '';
 
-  const dispatchBlock = (block: string) => {
+  const dispatchBlock = (block: string, native = !space): boolean => {
     const lines = block.split(/\r?\n/);
     let eventName = 'message';
     const dataLines: string[] = [];
@@ -170,6 +181,9 @@ export async function streamGenerate(
     }
     if (!dataLines.length) return false;
     const rawData = dataLines.join('\n');
+    if (!native) {
+      return unpackSpace(eventName, rawData, tokenIndex).some(line => dispatchBlock(line, true));
+    }
     const rawBlock = `event: ${eventName}\ndata: ${rawData}`;
 
     let parsed: Record<string, unknown> = {};
@@ -244,7 +258,7 @@ export async function streamGenerate(
     if (!signal.aborted) callbacks.onError('The stream ended before generation completed.');
   } catch (err) {
     if (!signal.aborted) {
-      callbacks.onError('Connection lost while streaming tokens.', err instanceof Error ? err.message : String(err));
+      callbacks.onError(space ? 'ZeroGPU stream interrupted. Please retry.' : 'Connection lost while streaming tokens.', err instanceof Error ? err.message : String(err));
     }
   } finally {
     await reader.cancel().catch(() => {});

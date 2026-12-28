@@ -1,3 +1,4 @@
+import { spaceMode } from '../../api/space';
 import { useInfera } from '../../state/store';
 import { formatNumber } from '../../utils/format';
 
@@ -17,7 +18,7 @@ export function StatusBar() {
                 : 'h-1.5 w-1.5 rounded-full bg-[var(--info)]'
             }
           />
-          {isLive ? `LIVE ${apiBase === '/api' ? window.location.origin + apiBase : apiBase}` : 'OFFLINE · REPLAY TRACE READY'}
+          {isLive ? `LIVE ${apiBase === '/api' ? window.location.origin + apiBase : apiBase}` : spaceMode ? 'WAITING FOR ZEROGPU' : 'OFFLINE · REPLAY TRACE READY'}
         </span>
         <span className="text-[var(--border-strong)]">|</span>
         <span>preset:{params.preset}</span>
@@ -35,7 +36,7 @@ export function StatusBar() {
             <span className="text-[var(--chart-secondary)]">{formatNumber(serverMetrics.tokens_per_second, 1)} tok/s avg</span>
           </>
         ) : (
-          <span>GET /health · GET /metrics · POST /generate (SSE)</span>
+          <span>{spaceMode ? 'ZeroGPU · 8 waiting slots · 60s GPU limit' : 'GET /health · GET /metrics · POST /generate (SSE)'}</span>
         )}
       </div>
     </footer>

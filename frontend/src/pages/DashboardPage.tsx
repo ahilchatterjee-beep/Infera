@@ -1,3 +1,4 @@
+import { spaceMode } from '../api/space';
 import { useMemo, useState } from 'react';
 import {
   Activity,
@@ -228,8 +229,8 @@ export function DashboardPage() {
               {isLive
                 ? 'Polling GET /metrics every 2.5s. Lifetime throughput includes server idle time; rolling tok/s measures interval deltas.'
                 : showSimPreview
-                ? 'Showing illustrative client-side telemetry preview because the local server is offline. Never mistaken for live metrics.'
-                : 'Showing verbatim snapshot from demo/trace.json (3 requests, 57 tokens). Connect localhost:8000 for live polling.'}
+                ? spaceMode ? 'Simulated preview. ZeroGPU does not expose server metrics.' : 'Showing illustrative client-side telemetry preview because the local server is offline. Never mistaken for live metrics.'
+                : spaceMode ? 'Recorded snapshot from demo/trace.json. ZeroGPU does not expose server metrics.' : 'Showing verbatim snapshot from demo/trace.json (3 requests, 57 tokens). Connect localhost:8000 for live polling.'}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -413,7 +414,7 @@ export function DashboardPage() {
                 </div>
               ) : (
                 <div className="flex h-[200px] items-center justify-center rounded-[10px] border border-dashed border-[var(--border-strong)] text-xs text-[var(--text-muted)]">
-                  Start localhost:8000 or enable simulated preview to render time-series charts.
+                  Enable simulated preview to render time-series charts.
                 </div>
               )}
 

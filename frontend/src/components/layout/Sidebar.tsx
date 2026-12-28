@@ -1,3 +1,4 @@
+import { spaceMode } from '../../api/space';
 import React, { useMemo, useState } from 'react';
 import {
   Braces,
@@ -111,7 +112,7 @@ export function Sidebar() {
       ? 'Connected'
       : connectionStatus === 'checking'
       ? 'Checking…'
-      : 'Offline · Replay';
+      : spaceMode ? 'Space unavailable' : 'Offline · Replay';
 
   const content = (isMobileDrawer: boolean) => {
     const collapsed = !isMobileDrawer && sidebarCollapsed;
@@ -140,7 +141,7 @@ export function Sidebar() {
                   Infera
                 </span>
                 <span className="block mt-1 text-[9.5px] font-medium uppercase tracking-[0.14em] text-[var(--text-muted)]">
-                  Local LLM Platform
+                  {spaceMode ? 'Hugging Face ZeroGPU' : 'Local LLM Platform'}
                 </span>
               </div>
             )}
