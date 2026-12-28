@@ -92,86 +92,83 @@ export function EngineVizPage() {
   const [pipelineFull, setPipelineFull] = useState(false);
 
   const stepSimulation = () => {
-    setSlots((prevSlots) => {
-      const nextQueue = [...queue];
-      const released: string[] = [];
-      let reqCounter = nextReqNum;
+    const nextQueue = [...queue];
+    const released: string[] = [];
+    let reqCounter = nextReqNum;
 
-      const updated = prevSlots.map((slot) => {
-        if (slot.state === 'completed' || slot.state === 'cancelled' || slot.state === 'failed') {
-          if (slot.reqId) released.push(`${slot.reqId} finished → 24 KV layers cleared`);
-          if (nextQueue.length > 0) {
-            const admitted = nextQueue.shift()!;
-            return {
-              slotIndex: slot.slotIndex,
-              reqId: admitted,
-              state: 'prefill' as SlotState,
-              promptLen: 14 + (reqCounter++ % 36),
-              generated: 0,
-              maxTokens: [32, 64, 128][slot.slotIndex % 3],
-              elapsedMs: 38,
-              tokS: 0,
-              color: SLOT_COLORS[slot.slotIndex % SLOT_COLORS.length],
-              spark: [8, 12, 16, 18, 22],
-            };
-          }
-          return { ...slot, reqId: null, state: 'empty' as SlotState, generated: 0, maxTokens: 0, promptLen: 0, elapsedMs: 0, tokS: 0, spark: [] };
-        }
-        if (slot.state === 'empty') {
-          if (nextQueue.length > 0) {
-            const admitted = nextQueue.shift()!;
-            return {
-              slotIndex: slot.slotIndex,
-              reqId: admitted,
-              state: 'prefill' as SlotState,
-              promptLen: 16 + (slot.slotIndex * 5),
-              generated: 0,
-              maxTokens: [32, 64, 128][slot.slotIndex % 3],
-              elapsedMs: 40,
-              tokS: 0,
-              color: SLOT_COLORS[slot.slotIndex % SLOT_COLORS.length],
-              spark: [6, 14, 18],
-            };
-          }
-          return slot;
-        }
-        if (slot.state === 'prefill') {
+    const updated = slots.map((slot) => {
+      if (slot.state === 'completed' || slot.state === 'cancelled' || slot.state === 'failed') {
+        if (slot.reqId) released.push(`${slot.reqId} finished → 24 KV layers cleared`);
+        if (nextQueue.length > 0) {
+          const admitted = nextQueue.shift()!;
           return {
-            ...slot,
-            state: 'decode' as SlotState,
-            generated: 1,
-            elapsedMs: slot.elapsedMs + 42,
-            tokS: 26 + (slot.slotIndex % 5) * 1.4,
-            spark: [...slot.spark.slice(-6), 24 + (slot.slotIndex % 6)],
+            slotIndex: slot.slotIndex,
+            reqId: admitted,
+            state: 'prefill' as SlotState,
+            promptLen: 14 + (reqCounter++ % 36),
+            generated: 0,
+            maxTokens: [32, 64, 128][slot.slotIndex % 3],
+            elapsedMs: 38,
+            tokS: 0,
+            color: SLOT_COLORS[slot.slotIndex % SLOT_COLORS.length],
+            spark: [8, 12, 16, 18, 22],
           };
         }
-        // decode
-        const nextGen = slot.generated + 4;
-        if (nextGen >= slot.maxTokens) {
+        return { ...slot, reqId: null, state: 'empty' as SlotState, generated: 0, maxTokens: 0, promptLen: 0, elapsedMs: 0, tokS: 0, spark: [] };
+      }
+      if (slot.state === 'empty') {
+        if (nextQueue.length > 0) {
+          const admitted = nextQueue.shift()!;
           return {
-            ...slot,
-            generated: slot.maxTokens,
-            state: 'completed' as SlotState,
-            elapsedMs: slot.elapsedMs + 145,
+            slotIndex: slot.slotIndex,
+            reqId: admitted,
+            state: 'prefill' as SlotState,
+            promptLen: 16 + slot.slotIndex * 5,
+            generated: 0,
+            maxTokens: [32, 64, 128][slot.slotIndex % 3],
+            elapsedMs: 40,
+            tokS: 0,
+            color: SLOT_COLORS[slot.slotIndex % SLOT_COLORS.length],
+            spark: [6, 14, 18],
           };
         }
-        const rate = 26 + ((slot.slotIndex * 3 + nextGen) % 7) * 0.9;
+        return slot;
+      }
+      if (slot.state === 'prefill') {
         return {
           ...slot,
-          generated: nextGen,
-          elapsedMs: slot.elapsedMs + 145,
-          tokS: rate,
-          spark: [...slot.spark.slice(-6), Math.round(rate)],
+          state: 'decode' as SlotState,
+          generated: 1,
+          elapsedMs: slot.elapsedMs + 42,
+          tokS: 26 + (slot.slotIndex % 5) * 1.4,
+          spark: [...slot.spark.slice(-6), 24 + (slot.slotIndex % 6)],
         };
-      });
-
-      setQueue(nextQueue);
-      setNextReqNum(reqCounter);
-      if (released.length) {
-        setCleanupLog((log) => [...released, ...log].slice(0, 8));
       }
-      return updated;
+      const nextGen = slot.generated + 4;
+      if (nextGen >= slot.maxTokens) {
+        return {
+          ...slot,
+          generated: slot.maxTokens,
+          state: 'completed' as SlotState,
+          elapsedMs: slot.elapsedMs + 145,
+        };
+      }
+      const rate = 26 + ((slot.slotIndex * 3 + nextGen) % 7) * 0.9;
+      return {
+        ...slot,
+        generated: nextGen,
+        elapsedMs: slot.elapsedMs + 145,
+        tokS: rate,
+        spark: [...slot.spark.slice(-6), Math.round(rate)],
+      };
     });
+
+    setSlots(updated);
+    setQueue(nextQueue);
+    setNextReqNum(reqCounter);
+    if (released.length) {
+      setCleanupLog((log) => [...released, ...log].slice(0, 8));
+    }
   };
 
   useEffect(() => {
@@ -420,37 +417,42 @@ export function EngineVizPage() {
                             : 'border-[var(--border-strong)]/80 bg-[var(--surface-elevated)]/75 hover:border-[var(--border-accent)]'
                         )}
                       >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <p className="font-mono text-xs font-semibold text-[var(--text-primary)] truncate">
-                              {slot.reqId ?? 'Empty'} ·{' '}
-                              <span className="capitalize font-sans font-medium" style={{ color: stateColor }}>
-                                {slot.state}
-                              </span>
-                            </p>
-                            {slot.state !== 'empty' && (
-                              <p className="mt-0.5 font-mono text-[11px] font-semibold tabular-nums text-[var(--text-primary)]">
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between gap-1.5">
+                            <span className="font-mono text-xs font-semibold text-[var(--text-primary)] whitespace-nowrap">
+                              {slot.reqId ?? 'Empty'}
+                            </span>
+                            <span
+                              className="rounded-full px-1.5 py-0.5 text-[10px] font-medium capitalize whitespace-nowrap border"
+                              style={{ color: stateColor, borderColor: `${stateColor}55`, background: `${stateColor}18` }}
+                            >
+                              {slot.state}
+                            </span>
+                          </div>
+                          {slot.state !== 'empty' && (
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="font-mono text-[11px] font-semibold tabular-nums text-[var(--text-primary)] whitespace-nowrap">
                                 {slot.state === 'prefill'
                                   ? `Prefill ${slot.promptLen} tok`
                                   : `${slot.tokS.toFixed(1)} tok/s`}
                               </p>
-                            )}
-                          </div>
-                          {slot.spark.length > 2 && (
-                            <svg width="36" height="18" className="shrink-0" aria-hidden="true">
-                              <polyline
-                                fill="none"
-                                stroke={stateColor}
-                                strokeWidth="1.5"
-                                points={slot.spark
-                                  .map((v, i) => {
-                                    const x = (i / (slot.spark.length - 1)) * 36;
-                                    const y = 16 - Math.min(14, (v / 36) * 14);
-                                    return `${x.toFixed(1)},${y.toFixed(1)}`;
-                                  })
-                                  .join(' ')}
-                              />
-                            </svg>
+                              {slot.spark.length > 2 && (
+                                <svg width="34" height="16" className="shrink-0" aria-hidden="true">
+                                  <polyline
+                                    fill="none"
+                                    stroke={stateColor}
+                                    strokeWidth="1.5"
+                                    points={slot.spark
+                                      .map((v, i) => {
+                                        const x = (i / (slot.spark.length - 1)) * 34;
+                                        const y = 14 - Math.min(12, (v / 36) * 12);
+                                        return `${x.toFixed(1)},${y.toFixed(1)}`;
+                                      })
+                                      .join(' ')}
+                                  />
+                                </svg>
+                              )}
+                            </div>
                           )}
                         </div>
 
@@ -546,7 +548,7 @@ export function EngineVizPage() {
                         <div
                           key={layer}
                           title={`Layer ${layer} · ${activeCount} active caches · ~${((estKvBytes / 24) / 1024).toFixed(1)} KiB`}
-                          className="flex h-7 items-center justify-center rounded-[5px] border border-white/10 font-mono text-[9.5px] text-white/90 tabular-nums transition-colors"
+                          className="flex h-7 items-center justify-center rounded-[5px] border border-[var(--border-strong)]/60 font-mono text-[9.5px] font-semibold text-[var(--text-primary)] tabular-nums transition-colors"
                           style={{ background: bg }}
                         >
                           L{layer}
@@ -626,8 +628,8 @@ export function EngineVizPage() {
                           {members.map((m) => (
                             <div
                               key={m.reqId}
-                              className="rounded-[6px] border border-white/15 px-1.5 py-2 text-center font-mono text-[9.5px] text-white"
-                              style={{ background: `${m.color}44`, borderColor: m.color }}
+                              className="rounded-[6px] border px-1.5 py-2 text-center font-mono text-[9.5px] font-semibold text-[var(--text-primary)]"
+                              style={{ background: `${m.color}33`, borderColor: m.color }}
                             >
                               {m.reqId?.replace('R-', '')}
                             </div>

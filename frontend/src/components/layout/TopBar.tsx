@@ -51,8 +51,12 @@ export function TopBar() {
             <div className="flex items-center gap-1.5 text-[13px] min-w-0">
               <span className="hidden sm:inline text-[var(--text-muted)]">Infera</span>
               <span className="hidden sm:inline text-[var(--text-muted)]">/</span>
-              <span className="hidden lg:inline text-[var(--text-secondary)]">{SECTION_LABELS[activeSection]}</span>
-              <span className="hidden lg:inline text-[var(--text-muted)]">/</span>
+              {activeSection === 'chat' && (
+                <>
+                  <span className="hidden lg:inline text-[var(--text-secondary)]">{SECTION_LABELS[activeSection]}</span>
+                  <span className="hidden lg:inline text-[var(--text-muted)]">/</span>
+                </>
+              )}
               <span className="truncate font-semibold text-[var(--text-primary)]">{subtitle}</span>
             </div>
             <div className="hidden sm:flex items-center gap-2 mt-0.5">

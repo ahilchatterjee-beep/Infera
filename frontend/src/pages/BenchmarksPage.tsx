@@ -149,7 +149,7 @@ export function BenchmarksPage() {
               <div>
                 <h2 className="text-sm font-semibold">Device Peak VRAM Policy Comparison (GiB)</h2>
                 <p className="text-[11px] text-[var(--text-muted)]">
-                  vLLM pre-allocates KV pools (`gpu_memory_utilization=0.8`); custom server allocates dynamically per request.
+                  vLLM pre-allocates KV pools (<code>gpu_memory_utilization=0.8</code>); custom server allocates dynamically per request.
                 </p>
               </div>
               <div className="h-[270px]">
@@ -228,8 +228,8 @@ export function BenchmarksPage() {
                   <LineChart data={RSS_TIMELINE_FIXED_2000}>
                     <CartesianGrid stroke="rgba(137,147,164,0.14)" strokeDasharray="3 3" />
                     <XAxis dataKey="calls" tick={{ fill: '#8993A4', fontSize: 11 }} />
-                    <YAxis yAxisId="left" domain={[1869, 1872]} tick={{ fill: '#8993A4', fontSize: 11 }} unit=" MiB" />
-                    <YAxis yAxisId="right" orientation="right" domain={[965, 968]} tick={{ fill: '#2DD4BF', fontSize: 11 }} unit=" MiB" />
+                    <YAxis yAxisId="left" width={82} domain={[1869, 1872]} tick={{ fill: '#8993A4', fontSize: 11 }} tickFormatter={(v: number) => `${v.toFixed(1)} MiB`} />
+                    <YAxis yAxisId="right" width={76} orientation="right" domain={[965, 968]} tick={{ fill: '#2DD4BF', fontSize: 11 }} tickFormatter={(v: number) => `${v.toFixed(1)} MiB`} />
                     <Tooltip contentStyle={TOOLTIP_STYLE} />
                     <Legend wrapperStyle={{ fontSize: 11 }} />
                     <Line yAxisId="left" type="monotone" dataKey="rssMiB" name="Host RSS (MiB)" stroke="#818CF8" strokeWidth={2.2} />
