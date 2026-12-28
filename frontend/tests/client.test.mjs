@@ -194,3 +194,13 @@ test('live ZeroGPU returns token IDs and recalls history', { skip: !process.env.
   assert.match(reply.results[0].text, /Mira/i);
   assert.ok(reply.tokens.length && reply.tokens.every(t => t.token_id >= 0));
 });
+
+test('ZeroGPU quota guidance includes reset time without forwarding server details', async () => {
+  const { unpackSpace } = await vite.ssrLoadModule('/src/api/space.ts');
+  const [message] = unpackSpace('error', JSON.stringify({
+    error: 'Exceeded quota. Try again in 14:45:09. Internal detail.'
+  }), 0);
+  assert.match(message, /Max Tokens/);
+  assert.match(message, /14:45:09/);
+  assert.doesNotMatch(message, /Internal detail/);
+});

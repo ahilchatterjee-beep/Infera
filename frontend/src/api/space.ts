@@ -20,7 +20,16 @@ export async function requestSpace(body: object, signal: AbortSignal) {
 
 export function unpackSpace(event: string, data: string, offset: number): string[] {
   const error = (message: string) => ['event: error\ndata: ' + JSON.stringify({ message })];
-  if (event === 'error') return error('ZeroGPU could not serve this request. Check your quota or retry when a GPU is available.');
+  if (event === 'error') {
+    const failure = JSON.parse(data);
+    const reason = String(failure?.error ?? failure?.message ?? failure);
+    if (/quota/i.test(reason)) {
+      const retry = reason.match(/try again in [0-9:]+/i)?.[0];
+      return error('ZeroGPU quota is low. Reduce Max Tokens in Parameters or wait for the quota to reset.' +
+        (retry ? ' ' + retry + '.' : ''));
+    }
+    return error('ZeroGPU could not serve this request. Please retry when a GPU is available.');
+  }
   if (event !== 'generating' && event !== 'complete') return [];
   const [payload] = JSON.parse(data);
   const snapshot = JSON.parse(payload);

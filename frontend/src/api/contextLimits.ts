@@ -2,7 +2,7 @@ import { spaceMode } from './space';
 // Match the request limits in engine/config.py. Character estimates are for
 // display only. The server counts actual tokens after applying the template.
 export const INPUT_TOKENS = 8192;
-export const DEFAULT_OUTPUT_TOKENS = spaceMode ? 512 : 1024;
+export const DEFAULT_OUTPUT_TOKENS = spaceMode ? 128 : 1024;
 export const MAX_OUTPUT_TOKENS = spaceMode ? 512 : 4096;
 export const outputLabel = MAX_OUTPUT_TOKENS.toLocaleString('en-US');
 
