@@ -11,16 +11,51 @@ after(() => vite.close());
 const client = await vite.ssrLoadModule('/src/api/inferaClient.ts');
 const params = { temperature: 0, top_p: 1, max_new_tokens: 12, seed: null };
 
-async function generate(base) {
+async function generate(base, history) {
   const tokens = [], errors = [], results = [];
   await client.streamGenerate(base, 'What is the capital of Italy?', params,
     new AbortController().signal, {
       onToken: ev => tokens.push(ev),
       onError: msg => errors.push(msg),
       onDone: result => results.push(result),
-    });
+    }, history);
   return { tokens, errors, results };
 }
+
+function pair(number, status = 'completed', source = 'live-browser') {
+  return [
+    { role: 'user', content: 'q' + number },
+    { role: 'assistant', content: 'a' + number, status, stats: { source } },
+  ];
+}
+
+test('only finished live pairs before the edited or regenerated prompt are included', () => {
+  const messages = [...pair(1), ...pair(2, 'error'), ...pair(3, 'stopped'),
+    ...pair(4, 'completed', 'replay'), ...pair(5, 'generating'), ...pair(6, 'length')];
+  const first = { user: 'q1', assistant: 'a1' };
+  assert.deepEqual(client.chatHistory(messages, 10), [first]);
+  assert.deepEqual(client.chatHistory(messages, 0), []);
+  assert.deepEqual(client.chatHistory(messages), [first, { user: 'q6', assistant: 'a6' }]);
+  assert.deepEqual(client.chatHistory([]), []);
+});
+
+test('only the newest 16 exchanges are sent and independent requests omit history', async t => {
+  const turns = client.chatHistory(Array.from({ length: 18 }, (_, i) => pair(i)).flat());
+  assert.equal(turns.length, 16);
+  assert.equal(turns[0].user, 'q2');
+  assert.equal(turns.at(-1).assistant, 'a17');
+  const bodies = [];
+  t.mock.method(globalThis, 'fetch', async (_, init) => {
+    bodies.push(JSON.parse(init.body));
+    return new Response('event: done\ndata: {"text":"","finish_reason":"stop"}\n\n',
+      { headers: { 'Content-Type': 'text/event-stream' } });
+  });
+  await generate('/api', turns);
+  await generate('/api', []);
+  await generate('/api');
+  assert.deepEqual(bodies[0].history, turns);
+  assert.ok(!('history' in bodies[1]) && !('history' in bodies[2]));
+});
 
 test('same origin and explicit API base', () => {
   assert.equal(client.resolveApiBase('http://localhost:8000', true), '/api');

@@ -74,7 +74,7 @@ export function TopBar() {
               <span className="hidden xl:inline font-mono text-[10.5px] text-[var(--text-muted)] tabular-nums">
                 {isLive && serverMetrics
                   ? `${formatNumber(serverMetrics.tokens_per_second, 1)} tok/s · Q ${serverMetrics.queue_length}/64 · Active ${serverMetrics.active_requests}/8`
-                  : 'Single-prompt API · 8 active / 64 queue cap'}
+                  : '1,024 input tokens · 8 active / 64 queue cap'}
               </span>
             </div>
           </div>

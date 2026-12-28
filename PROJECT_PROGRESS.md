@@ -1,5 +1,12 @@
 # Mini LLM inference server
 
+## Layer 29 — Same-chat follow-ups
+
+[#69](https://github.com/ahilchatterjee-beep/LLM/issues/69) on
+`feature/29-same-chat-context` sends recent live pairs from the selected
+chat, restores the selected conversation with local saving enabled, and
+excludes replaced turns on edits and retries. Playground stays independent.
+
 ## Layer 28 — Conversation history API
 
 [#68](https://github.com/ahilchatterjee-beep/LLM/issues/68) on

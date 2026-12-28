@@ -59,6 +59,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
 const STORAGE_KEY = 'infera.state.v1';
 
 interface PersistedState {
+  activeConversationId?: string;
   conversations: Conversation[];
   settings: AppSettings;
   customPresets: CustomPreset[];
@@ -161,8 +162,8 @@ export function InferaProvider({ children }: { children: React.ReactNode }) {
     persisted.conversations?.length ? persisted.conversations : createSeedConversations()
   );
   const [activeConversationId, setActiveConversationId] = useState<string>(() => {
-    const list = persisted.conversations?.length ? persisted.conversations : createSeedConversations();
-    return list.find((c) => c.messages.length === 0)?.id ?? list[0]?.id ?? '';
+    return conversations.find(c => c.id === persisted.activeConversationId)?.id
+      ?? conversations.find(c => c.messages.length === 0)?.id ?? conversations[0]?.id ?? '';
   });
   const [customPresets, setCustomPresets] = useState<CustomPreset[]>(() => persisted.customPresets ?? []);
   const [experiments, setExperiments] = useState<PlaygroundExperiment[]>(() => persisted.experiments ?? []);
@@ -225,12 +226,12 @@ export function InferaProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!settings.saveHistoryLocally) return;
     try {
-      const payload: PersistedState = { conversations, settings, customPresets, experiments };
+      const payload: PersistedState = { activeConversationId, conversations, settings, customPresets, experiments };
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     } catch {
       // Ignore quota errors cleanly.
     }
-  }, [conversations, settings, customPresets, experiments]);
+  }, [activeConversationId, conversations, settings, customPresets, experiments]);
 
   const recheckConnection = useCallback(async () => {
     setConnectionStatus('checking');

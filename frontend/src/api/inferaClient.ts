@@ -1,5 +1,25 @@
-import type { GenerationParams, ServerMetrics, TokenEvent } from '../types/infera';
+import type { ChatMessage, GenerationParams, ServerMetrics, TokenEvent } from '../types/infera';
 import { RECORDED_RUNS } from '../data/demoTraces';
+
+type Turn = { user: string; assistant: string };
+
+// Only send complete live pairs before the prompt being submitted or replaced.
+export function chatHistory(messages: ChatMessage[], end = messages.length): Turn[] {
+  const turns: Turn[] = [];
+  for (let i = end - 1; i > 0 && turns.length < 16; i--) {
+    const reply = messages[i];
+    const question = messages[i - 1];
+    if (reply.role !== 'assistant' || question.role !== 'user' ||
+        reply.stats?.source !== 'live-browser' ||
+        (reply.status !== 'completed' && reply.status !== 'length')) continue;
+    const user = question.content.trim();
+    const assistant = reply.content.trim();
+    if (!user || !assistant) continue;
+    if (user.length > 16384 || assistant.length > 16384) break;
+    turns.push({ user, assistant });
+  }
+  return turns.reverse();
+}
 
 export function resolveApiBase(backendUrl: string, useDevProxy: boolean): string {
   // Vite proxies this path. FastAPI serves it directly for the built UI.
@@ -73,7 +93,8 @@ export async function streamGenerate(
   prompt: string,
   params: GenerationParams,
   signal: AbortSignal,
-  callbacks: StreamCallbacks
+  callbacks: StreamCallbacks,
+  history: Turn[] = []
 ): Promise<void> {
   const t0 = performance.now();
   let firstTokenAt: number | null = null;
@@ -85,6 +106,7 @@ export async function streamGenerate(
 
   const body: Record<string, unknown> = {
     prompt,
+    ...(history.length ? { history } : {}),
     max_new_tokens: params.max_new_tokens,
     temperature: params.temperature,
     top_p: params.top_p,
