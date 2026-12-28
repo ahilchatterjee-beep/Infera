@@ -2,13 +2,22 @@
 
 Interactive, futuristic frontend for the custom-built **Mini LLM Inference Server** (`Qwen2-0.5B-Instruct`).
 
-Built with **React 19 + TypeScript + Vite 6 + Tailwind CSS v4 + Recharts + KaTeX + Canvas 2D**, without modifying a single line of the existing Python backend (`engine/`, `server/`, `bench/`, `tests/`).
+Built with **React 19 + TypeScript + Vite 6 + Tailwind CSS v4 + Recharts + KaTeX + Canvas 2D**.
 
-## Quick Start
+## Single-server startup
+
+From the repository root with Python dependencies installed, run
+`npm --prefix frontend ci`, then `npm --prefix frontend run build`, then
+`python -m uvicorn server.app:app --host 127.0.0.1 --port 8000`.
+Open http://127.0.0.1:8000/ and leave **Use same-origin API** enabled.
+FastAPI serves the compiled UI, assets and /api routes on the same port.
+The original /docs and unprefixed API routes remain available.
+
+## Development with hot reload
 
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
@@ -18,6 +27,8 @@ Open `http://localhost:5173`.
 - **Offline / Replay Mode:** When the server is offline, Infera automatically falls back to clearly badged **Historical Replay** mode using verbatim SSE traces from `../demo/trace.json` and **Verified Benchmark** CSVs from `../results/` and `../results/t4/`.
 
 ## Scripts
+
+- `npm test` — Check API routing and stream parsing. Set `INFERA_TEST_ORIGIN` to the local UI origin to also send a real prompt and check token and completion counters.
 
 - `npm run dev` — Start Vite dev server with `/api` proxy
 - `npm run typecheck` — Strict TypeScript check (`tsc --noEmit`)

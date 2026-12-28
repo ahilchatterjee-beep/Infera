@@ -2,8 +2,8 @@ import type { GenerationParams, ServerMetrics, TokenEvent } from '../types/infer
 import { RECORDED_RUNS } from '../data/demoTraces';
 
 export function resolveApiBase(backendUrl: string, useDevProxy: boolean): string {
-  // In Vite dev mode, /api proxies directly to http://127.0.0.1:8000 without modifying server CORS.
-  if (useDevProxy && import.meta.env.DEV) {
+  // Vite proxies this path. FastAPI serves it directly for the built UI.
+  if (useDevProxy) {
     return '/api';
   }
   return backendUrl.replace(/\/+$/, '');
@@ -20,7 +20,7 @@ export async function checkHealth(baseUrl: string, timeoutMs = 4000): Promise<{ 
     if (!res.ok) {
       return { ok: false, statusText: `HTTP ${res.status}`, latencyMs, raw: data };
     }
-    return { ok: data?.status === 'ok', statusText: data?.status ?? 'ok', latencyMs, raw: data };
+    return { ok: data?.status === 'ok', statusText: data?.status ?? 'Invalid health response', latencyMs, raw: data };
   } catch (err) {
     return {
       ok: false,
@@ -123,7 +123,7 @@ export async function streamGenerate(
     return;
   }
 
-  if (!res.body) {
+  if (!res.body || !res.headers.get('content-type')?.includes('text/event-stream')) {
     callbacks.onError('Response stream unavailable from server.');
     return;
   }
@@ -150,7 +150,7 @@ export async function streamGenerate(
     try {
       parsed = JSON.parse(rawData);
     } catch {
-      return false;
+      throw new Error('Invalid JSON in the inference stream');
     }
 
     const now = performance.now();
@@ -213,11 +213,16 @@ export async function streamGenerate(
         }
       }
     }
-    if (buffer.trim()) dispatchBlock(buffer);
+    buffer += decoder.decode();
+    if (buffer.trim() && dispatchBlock(buffer)) return;
+    if (!signal.aborted) callbacks.onError('The stream ended before generation completed.');
   } catch (err) {
     if (!signal.aborted) {
       callbacks.onError('Connection lost while streaming tokens.', err instanceof Error ? err.message : String(err));
     }
+  } finally {
+    await reader.cancel().catch(() => {});
+    reader.releaseLock();
   }
 }
 

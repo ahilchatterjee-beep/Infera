@@ -340,8 +340,8 @@ export function SettingsPage() {
             <Switch
               checked={settings.useDevProxy}
               onChange={(v) => updateSettings({ useDevProxy: v })}
-              label="Use Vite dev proxy (/api → 127.0.0.1:8000)"
-              description="Recommended during local development so server/app.py requires zero CORS edits."
+              label="Use same-origin API (/api)"
+              description="Uses the server hosting Infera or the local Vite proxy. Turn off to use the custom backend URL."
             />
             <Switch
               checked={settings.autoReconnect}

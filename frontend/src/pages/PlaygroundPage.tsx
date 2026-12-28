@@ -42,7 +42,7 @@ export function PlaygroundPage() {
   const {
     params,
     setParams,
-    settings,
+    recheckConnection,
     connectionStatus,
     apiBase,
     experiments,
@@ -82,15 +82,16 @@ export function PlaygroundPage() {
     seed: params.seed,
   };
 
-  const curlSnippet = `curl -N ${settings.backendUrl.replace(/\/+$/, '')}/generate \\
+  const endpoint = new URL(`${apiBase}/generate`, window.location.origin).href;
+  const curlSnippet = `curl -N ${endpoint} \\
   -H "Content-Type: application/json" \\
   -d '${JSON.stringify(requestBody)}'`;
 
   const pythonSnippet = `import json, urllib.request
 
 req = urllib.request.Request(
-    "${settings.backendUrl.replace(/\/+$/, '')}/generate",
-    data=json.dumps(${JSON.stringify(requestBody, null, 2)}).encode(),
+    "${endpoint}",
+    data=${JSON.stringify(JSON.stringify(requestBody))}.encode(),
     headers={"Content-Type": "application/json"},
     method="POST",
 )
@@ -100,7 +101,7 @@ with urllib.request.urlopen(req) as resp:
         if decoded.startswith("data:"):
             print(decoded[5:].strip())`;
 
-  const jsSnippet = `const res = await fetch("${settings.backendUrl.replace(/\/+$/, '')}/generate", {
+  const jsSnippet = `const res = await fetch("${endpoint}", {
   method: "POST",
   headers: { "Content-Type": "application/json" },
   body: JSON.stringify(${JSON.stringify(requestBody, null, 2)}),
@@ -124,7 +125,8 @@ while (true) {
 
     const controller = new AbortController();
     abortRef.current = controller;
-    const isLive = connectionStatus === 'connected';
+    const isLive = connectionStatus === 'connected' || await recheckConnection();
+    if (controller.signal.aborted) return;
     const localTokens: TokenEvent[] = [];
     const localSse: string[] = [];
 

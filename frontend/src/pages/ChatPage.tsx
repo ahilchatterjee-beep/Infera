@@ -308,7 +308,8 @@ export function ChatPage() {
 
     const collectedTokens: TokenEvent[] = [];
     const collectedSse: string[] = [];
-    const isLive = connectionStatus === 'connected';
+    const isLive = connectionStatus === 'connected' || await recheckConnection();
+    if (controller.signal.aborted) return;
 
     const callbacks = {
       onPhase: (phase: 'sending' | 'prefill' | 'generating') => {

@@ -3,10 +3,12 @@
 import asyncio
 import json
 from contextlib import asynccontextmanager
+from pathlib import Path
 from queue import Empty, Full
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
 from engine.config import Settings
@@ -67,7 +69,10 @@ class GenerationResponse(StreamingResponse):
             self.engine.cancel(self.req)
 
 
-def create_app(factory=None):
+UI_DIST = Path(__file__).resolve().parents[1] / "frontend" / "dist"
+
+
+def create_app(factory=None, *, ui_dist=UI_DIST):
     @asynccontextmanager
     async def lifespan(app):
         settings = Settings.from_env()
@@ -81,6 +86,7 @@ def create_app(factory=None):
 
     api = FastAPI(lifespan=lifespan)
 
+    @api.get("/api/health", include_in_schema=False)
     @api.get("/health")
     async def health():
         engine = api.state.engine
@@ -88,6 +94,7 @@ def create_app(factory=None):
             raise HTTPException(503, "Inference worker unavailable")
         return {"status": "ok"}
 
+    @api.get("/api/metrics", include_in_schema=False)
     @api.get("/metrics")
     async def metrics():
         engine = api.state.engine
@@ -96,6 +103,7 @@ def create_app(factory=None):
             engine.metrics.snapshot(), queue_length=queued, active_requests=active
         )
 
+    @api.post("/api/generate", include_in_schema=False)
     @api.post("/generate", response_class=StreamingResponse)
     async def generate(body: Generate):
         engine = api.state.engine
@@ -118,6 +126,15 @@ def create_app(factory=None):
             media_type="text/event-stream",
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
+
+    index = ui_dist / "index.html"
+    assets = ui_dist / "assets"
+    if index.is_file() and assets.is_dir():
+        api.mount("/assets", StaticFiles(directory=assets), name="infera-assets")
+
+        @api.get("/", include_in_schema=False)
+        async def frontend():
+            return FileResponse(index, headers={"Cache-Control": "no-cache"})
 
     return api
 

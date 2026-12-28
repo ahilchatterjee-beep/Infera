@@ -249,7 +249,16 @@ export function InferaProvider({ children }: { children: React.ReactNode }) {
   const refreshMetrics = useCallback(async () => {
     if (connectionStatus !== 'connected') return;
     const m = await fetchMetrics(apiBase, settings.requestTimeoutMs);
-    if (!m) return;
+    if (!m) {
+      setServerMetrics(null);
+      lastSampleRef.current = null;
+      const health = await checkHealth(apiBase, settings.requestTimeoutMs);
+      if (!health.ok) {
+        setConnectionStatus('disconnected');
+        setConnectionDetail(health.statusText);
+      }
+      return;
+    }
     const now = Date.now();
     let rolling = 0;
     if (lastSampleRef.current) {

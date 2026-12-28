@@ -13,7 +13,8 @@ and factual accuracy requires independent review.
 
 ## Quick start
 
-Development is underway. The `main` branch is reserved for approved releases. To try the latest integrated code, clone `develop`.
+For the integrated Infera UI, use `develop`. Install Node.js 22 and Python
+3.12. Skip the two npm steps for an API-only installation.
 
 ```bash
 git clone --branch develop https://github.com/ahilchatterjee-beep/LLM.git
@@ -21,10 +22,17 @@ cd LLM
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
+npm --prefix frontend ci
+npm --prefix frontend run build
 python -m uvicorn server.app:app --host 127.0.0.1 --port 8000
 ```
 
-Use Python 3.12. In PowerShell replace the activation line with
+Open [Infera](http://127.0.0.1:8000/) after startup. The UI uses
+same-origin `/api` routes for health, metrics and streaming. Rebuild
+after frontend edits and restart if the server was started before the build.
+See [frontend development](frontend/README.md) for hot reload and testing.
+
+In PowerShell replace the activation line with
 `.\.venv\Scripts\Activate.ps1`. The first launch downloads the model.
 Check [health](http://127.0.0.1:8000/health) and open
 [interactive API docs](http://127.0.0.1:8000/docs) after startup.
