@@ -1,3 +1,4 @@
+import { spaceMode } from '../api/space';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { INPUT_TOKENS, MESSAGE_CHARS, charLabel, inputLabel } from '../api/contextLimits';
 import ReactMarkdown from 'react-markdown';
@@ -317,7 +318,7 @@ export function ChatPage() {
 
     const collectedTokens: TokenEvent[] = [];
     const collectedSse: string[] = [];
-    const isLive = connectionStatus === 'connected' || await recheckConnection();
+    const isLive = spaceMode || connectionStatus === 'connected' || await recheckConnection();
     if (controller.signal.aborted) return;
 
     const callbacks = {
@@ -356,13 +357,13 @@ export function ChatPage() {
           throughputTokS: tokS,
           finishReason: result.finishReason,
           model: 'Qwen2-0.5B-Instruct',
-          device: isLive ? serverMetrics?.device?.toUpperCase() ?? 'Local Server' : 'Replay (demo/trace.json)',
-          precision: isLive ? serverMetrics?.precision?.toUpperCase() ?? 'Server default' : 'FP32 trace',
+          device: isLive ? serverMetrics?.device?.toUpperCase() ?? (spaceMode ? 'ZeroGPU' : 'Local Server') : 'Replay (demo/trace.json)',
+          precision: isLive ? serverMetrics?.precision?.toUpperCase() ?? (spaceMode ? 'FP16' : 'Server default') : 'FP32 trace',
           temperature: params.temperature,
           topP: params.top_p,
           seed: params.seed,
           source: isLive ? 'live-browser' : 'replay',
-          timingNote: isLive
+          timingNote: spaceMode ? 'Browser timings include GPU queueing and grouped updates.' : isLive
             ? 'Browser-measured SSE arrival timings (includes HTTP & queueing latency).'
             : 'Replayed from verbatim repository trace demo/trace.json.',
         };
@@ -439,8 +440,8 @@ export function ChatPage() {
           <span className="inline-flex items-center gap-2">
             <WifiOff className="h-3.5 w-3.5 text-[var(--info)] shrink-0" />
             <span>
-              Cannot reach <code className="font-mono">{apiBase}</code> — Replay mode active using verified{' '}
-              <code className="font-mono">demo/trace.json</code>.
+              {spaceMode ? 'ZeroGPU may be waking up. Retry in a moment.' : <>Cannot reach <code className="font-mono">{apiBase}</code> — Replay mode active using verified{' '}
+              <code className="font-mono">demo/trace.json</code>.</>}
             </span>
           </span>
           <div className="flex items-center gap-2">
@@ -858,12 +859,12 @@ export function ChatPage() {
           </div>
 
           <p className="text-center text-[10.5px] text-[var(--text-muted)]">
-            {publicOrigin && 'Public demo · Prompts and recent turns go to a shared server. Avoid sensitive information. '}
+            {spaceMode ? 'Free ZeroGPU · Prompts and recent turns go to Hugging Face. Avoid sensitive information. Queues and daily limits apply. ' : publicOrigin && 'Public demo · Prompts and recent turns go to a shared server. Avoid sensitive information. '}
             {connectionStatus === 'connected'
               ? contextEstimate >= INPUT_TOKENS && historyEstimate > 0
                 ? 'Older exchanges may fall outside the context window. They stay visible in this chat.'
                 : `Your prompt and recent chat history share ${inputLabel} input tokens. Older exchanges drop out as needed.`
-              : 'Offline replay uses recorded responses and cannot recall earlier messages.'}
+              : spaceMode ? 'Waiting for the Space.' : 'Offline replay uses recorded responses and cannot recall earlier messages.'}
           </p>
         </div>
       </div>

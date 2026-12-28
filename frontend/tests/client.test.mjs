@@ -147,3 +147,60 @@ test('live server streams a real response and updates counters', { skip: !origin
   assert.ok(metrics.generated_tokens >= before.generated_tokens + tokens.length);
   console.log(results[0].text, tokens.length, results[0].finishReason);
 });
+
+const space = 'https://ahilgotlost-infera.hf.space';
+const base = client.resolveApiBase('', true, space);
+
+test('ZeroGPU submits only explicit history and deduplicates grouped updates', async t => {
+  const history = [{ user: 'Name?', assistant: 'Mira' }];
+  const calls = [];
+  const frame = (event, data) =>
+    'event: ' + event + '\ndata: ' + JSON.stringify([JSON.stringify(data)]) + '\n\n';
+  const tokens = [[1, 'Mi'], [2, 'ra']];
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    calls.push(url);
+    assert.equal(init.credentials, 'omit');
+    if (init.method === 'POST') {
+      assert.deepEqual(JSON.parse(JSON.parse(init.body).data[0]), { prompt: 'Repeat', history, ...params });
+      return Response.json({ event_id: 'abc' });
+    }
+    return new Response('event: heartbeat\ndata: null\n\n' +
+      frame('generating', { tokens: tokens.slice(0, 1) }) +
+      frame('generating', { tokens }) +
+      frame('complete', { tokens, finish_reason: 'stop' }),
+      { headers: { 'Content-Type': 'text/event-stream' } });
+  });
+  const reply = await generate(base, history, 'Repeat');
+  const endpoint = space + '/gradio_api/call/generate';
+  assert.deepEqual(calls, [endpoint, endpoint + '/abc']);
+  assert.deepEqual(reply.errors, []);
+  assert.deepEqual(reply.tokens.map(t => t.token_id), [1, 2]);
+  assert.equal(reply.results[0].text, 'Mira');
+});
+
+test('ZeroGPU reports queue failure without replaying a trace', async t => {
+  t.mock.method(globalThis, 'fetch', async (_, init) => init.method === 'POST'
+    ? Response.json({event_id: 'abc'})
+    : new Response('event: error\ndata: null\n\n', {headers:{'Content-Type':'text/event-stream'}}));
+  const reply = await generate(base);
+  assert.match(reply.errors[0], /ZeroGPU/);
+  assert.deepEqual(reply.results, []);
+});
+
+test('live ZeroGPU returns token IDs and recalls history', { skip: !process.env.INFERA_TEST_SPACE }, async () => {
+  const reply = await generate(base, [{user: 'My name is Mira.', assistant: 'OK'}],
+    'What is my name? Answer with just the name.');
+  assert.deepEqual(reply.errors, []);
+  assert.match(reply.results[0].text, /Mira/i);
+  assert.ok(reply.tokens.length && reply.tokens.every(t => t.token_id >= 0));
+});
+
+test('ZeroGPU quota guidance includes reset time without forwarding server details', async () => {
+  const { unpackSpace } = await vite.ssrLoadModule('/src/api/space.ts');
+  const [message] = unpackSpace('error', JSON.stringify({
+    error: 'Exceeded quota. Try again in 14:45:09. Internal detail.'
+  }), 0);
+  assert.match(message, /Max Tokens/);
+  assert.match(message, /14:45:09/);
+  assert.doesNotMatch(message, /Internal detail/);
+});
