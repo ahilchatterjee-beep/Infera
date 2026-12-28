@@ -1,0 +1,39 @@
+# Infera — Local LLM Inference Platform Frontend
+
+Interactive, futuristic frontend for the custom-built **Mini LLM Inference Server** (`Qwen2-0.5B-Instruct`).
+
+Built with **React 19 + TypeScript + Vite 6 + Tailwind CSS v4 + Recharts + KaTeX + Canvas 2D**, without modifying a single line of the existing Python backend (`engine/`, `server/`, `bench/`, `tests/`).
+
+## Quick Start
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open `http://localhost:5173`.
+
+- **Live Mode:** If the FastAPI server is running (`python -m uvicorn server.app:app --host 127.0.0.1 --port 8000` from the repo root), Vite proxies `/api/*` → `http://127.0.0.1:8000/*` so `GET /health`, `GET /metrics`, and `POST /generate` SSE streaming work immediately with zero CORS edits to `server/app.py`.
+- **Offline / Replay Mode:** When the server is offline, Infera automatically falls back to clearly badged **Historical Replay** mode using verbatim SSE traces from `../demo/trace.json` and **Verified Benchmark** CSVs from `../results/` and `../results/t4/`.
+
+## Scripts
+
+- `npm run dev` — Start Vite dev server with `/api` proxy
+- `npm run typecheck` — Strict TypeScript check (`tsc --noEmit`)
+- `npm run build` — Production build to `dist/`
+- `npm run preview` — Preview built bundle
+
+## Workspaces
+
+1. **Chat** — Default landing workspace with Markdown/GFM/KaTeX rendering, syntax-highlighted `CodeBlock`, streaming cursor, stop (`Escape`), edit/regenerate, expandable browser vs replay stats, prompt-limit warnings, and collapsible Generation Settings drawer.
+2. **Playground** — Reproducible prompt editor (`Ctrl+Enter`), Formatted / Plain / Token Stream / Raw SSE / Metadata tabs, JSON / cURL / Python / JavaScript request inspector, and local experiment manager with side-by-side comparison.
+3. **Dashboard** — Honest telemetry view separating process-lifetime `GET /metrics` throughput from rolling interval deltas, active/queue capacity charts (8 / 64), CPU-only hardware cards, and responsive request schema preview.
+4. **Engine Visualization** — Signature interactive workspace badged as `Educational Simulation`: 8-slot continuous batching grid + CUDA 8-row/64-key decode buckets, zoomable custom Qwen2 pipeline diagram (`engine/model.py`), FIFO scheduler backpressure simulator, and 24-layer dynamic KV Cache memory map (not paged attention).
+5. **Benchmarks** — Verified Kaggle Tesla T4 (FP16) and Windows CPU (FP32) datasets strictly separating pre-fix cap-8 vLLM comparisons from post-fix cap-32 CUDA parity reruns (`384/384` pass, `-19.3%` trade-off, `4.91×` scaling) plus RSS lifetime analysis and CSV export.
+6. **Token Inspector** — Populated dynamically from SSE token IDs and verbatim `demo/trace.json` (`785 "The"`, `6722 " capital"`, `315 " of"`, `9625 " France"`, `374 " is"`, `12095 " Paris"`, `13 "."`), with stream playback, UTF-8 byte view, and clearly labeled Future Probability preview.
+7. **Settings & Overlays** — Theme (Dark/Light/System), font scale, density, animated neural backdrop intensity/toggle, reduced motion, non-local HTTP security warning, Test Connection, import/export/danger zone, About, global `Ctrl+K` Command Palette, and `Ctrl+/` Keyboard Shortcuts modal.
+
+## Security Note
+
+The local FastAPI server has **no authentication and no TLS**. Keep `backendUrl` bound to loopback (`127.0.0.1`) unless placed behind a secured reverse proxy.

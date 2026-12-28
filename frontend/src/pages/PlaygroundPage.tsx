@@ -300,7 +300,7 @@ while (true) {
               <div className="flex items-center gap-1.5">
                 <Select
                   ariaLabel="Load example prompt"
-                  className="h-7 w-auto text-xs"
+                  className="h-7 py-0 w-auto rounded-[6px] text-xs"
                   value=""
                   onChange={(val) => {
                     const hit = RECORDED_RUNS.find((r) => r.prompt === val);
