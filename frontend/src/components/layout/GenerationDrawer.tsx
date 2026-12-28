@@ -6,7 +6,7 @@ import type { GenerationPresetId } from '../../types/infera';
 import { cn } from '../../utils/cn';
 import { Badge, Button, Input, Modal, SegmentedControl, Select, Slider, useToast } from '../ui';
 
-const TOKEN_CHIPS = [32, 64, 128, 256, 512, DEFAULT_OUTPUT_TOKENS, 2048, MAX_OUTPUT_TOKENS];
+const TOKEN_CHIPS = [32, 64, 128, 256, 512, 1024, 2048, 4096].filter(n => n <= MAX_OUTPUT_TOKENS);
 
 export function GenerationDrawer() {
   const {

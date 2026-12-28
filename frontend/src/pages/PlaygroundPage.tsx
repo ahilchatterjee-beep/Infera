@@ -1,3 +1,4 @@
+import { spaceMode } from '../api/space';
 import { useEffect, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -76,7 +77,7 @@ export function PlaygroundPage() {
 
   const abortRef = useRef<AbortController | null>(null);
 
-  const requestBody = {
+  const payload = {
     prompt,
     max_new_tokens: params.max_new_tokens,
     temperature: params.temperature,
@@ -84,10 +85,13 @@ export function PlaygroundPage() {
     seed: params.seed,
   };
 
-  const endpoint = new URL(`${apiBase}/generate`, window.location.origin).href;
-  const curlSnippet = `curl -N ${endpoint} \\
+  const requestBody = spaceMode ? {data: [JSON.stringify(payload)]} : payload;
+  const endpoint = new URL(apiBase + (spaceMode ? '/call/generate' : '/generate'), window.location.origin).href;
+  const shellBody = JSON.stringify(requestBody).replaceAll("'", "'\"'\"'");
+  const curlSnippet = spaceMode ? `id=$(curl -fsS '${endpoint}' -H 'Content-Type: application/json' -d '${shellBody}' | jq -r .event_id)
+curl -N "${endpoint}/$id"` : `curl -N ${endpoint} \\
   -H "Content-Type: application/json" \\
-  -d '${JSON.stringify(requestBody)}'`;
+  -d '${shellBody}'`;
 
   const pythonSnippet = `import json, urllib.request
 
@@ -97,7 +101,7 @@ req = urllib.request.Request(
     headers={"Content-Type": "application/json"},
     method="POST",
 )
-with urllib.request.urlopen(req) as resp:
+${spaceMode ? 'event = json.load(urllib.request.urlopen(req))["event_id"]\nreq = "' + endpoint + '/" + event\n' : ''}with urllib.request.urlopen(req) as resp:
     for line in resp:
         decoded = line.decode().strip()
         if decoded.startswith("data:"):
@@ -108,7 +112,8 @@ with urllib.request.urlopen(req) as resp:
   headers: { "Content-Type": "application/json" },
   body: JSON.stringify(${JSON.stringify(requestBody, null, 2)}),
 });
-const reader = res.body.getReader();
+${spaceMode ? 'const {event_id} = await res.json();\nconst stream = await fetch("' + endpoint + '/" + event_id);' : 'const stream = res;'}
+const reader = stream.body.getReader();
 const decoder = new TextDecoder();
 while (true) {
   const { value, done } = await reader.read();
@@ -127,7 +132,7 @@ while (true) {
 
     const controller = new AbortController();
     abortRef.current = controller;
-    const isLive = connectionStatus === 'connected' || await recheckConnection();
+    const isLive = spaceMode || connectionStatus === 'connected' || await recheckConnection();
     if (controller.signal.aborted) return;
     const localTokens: TokenEvent[] = [];
     const localSse: string[] = [];
@@ -165,13 +170,13 @@ while (true) {
           throughputTokS: res.generationMs > 0 && gen > 0 ? gen / (res.generationMs / 1000) : null,
           finishReason: res.finishReason,
           model: 'Qwen2-0.5B-Instruct',
-          device: isLive ? serverMetrics?.device?.toUpperCase() ?? 'Local Server' : 'Replay (demo/trace.json)',
-          precision: isLive ? serverMetrics?.precision?.toUpperCase() ?? 'Server default' : 'FP32 trace',
+          device: isLive ? serverMetrics?.device?.toUpperCase() ?? (spaceMode ? 'ZeroGPU' : 'Local Server') : 'Replay (demo/trace.json)',
+          precision: isLive ? serverMetrics?.precision?.toUpperCase() ?? (spaceMode ? 'FP16' : 'Server default') : 'FP32 trace',
           temperature: params.temperature,
           topP: params.top_p,
           seed: params.seed,
           source: isLive ? 'live-browser' : 'replay',
-          timingNote: isLive ? 'Browser-measured SSE timings.' : 'Replayed verbatim from demo/trace.json.',
+          timingNote: spaceMode ? 'Browser timings include GPU queueing and grouped updates.' : isLive ? 'Browser-measured SSE timings.' : 'Replayed verbatim from demo/trace.json.',
         });
         if (gen > 0) {
           setInspectedTokens({ label: prompt, source: isLive ? 'live' : 'replay', tokens: [...localTokens] });
@@ -348,7 +353,7 @@ while (true) {
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
                 rows={8}
-                placeholder="Enter a single user prompt sent to POST /generate…"
+                placeholder="Enter a single user prompt…"
                 className="w-full resize-y bg-transparent p-2.5 font-mono text-[13px] leading-[1.6] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:shadow-none"
               />
             </div>
@@ -436,7 +441,7 @@ while (true) {
                   { value: 'formatted', label: 'Formatted' },
                   { value: 'plain', label: 'Plain' },
                   { value: 'tokens', label: `Tokens (${tokens.length})` },
-                  { value: 'sse', label: 'Raw SSE' },
+                  { value: 'sse', label: spaceMode ? 'Normalized SSE' : 'Raw SSE' },
                   { value: 'metadata', label: 'Metadata' },
                 ]}
               />
@@ -529,7 +534,7 @@ while (true) {
                 { value: 'curl', label: 'cURL' },
                 { value: 'python', label: 'Python' },
                 { value: 'javascript', label: 'JavaScript' },
-                { value: 'raw', label: 'Raw SSE' },
+                { value: 'raw', label: spaceMode ? 'Normalized SSE' : 'Raw SSE' },
               ]}
             />
           </div>

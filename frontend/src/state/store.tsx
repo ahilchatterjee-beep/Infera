@@ -1,3 +1,4 @@
+import { spaceMode } from '../api/space';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { checkHealth, fetchMetrics, resolveApiBase } from '../api/inferaClient';
 import { DEFAULT_OUTPUT_TOKENS, savedOutputLimit } from '../api/contextLimits';
@@ -253,7 +254,7 @@ export function InferaProvider({ children }: { children: React.ReactNode }) {
       return true;
     }
     setConnectionStatus(demoModeForced ? 'demo' : 'disconnected');
-    setConnectionDetail(`${result.statusText} — Replay mode available`);
+    setConnectionDetail(spaceMode ? 'Waiting for ZeroGPU' : `${result.statusText} — Replay mode available`);
     return false;
   }, [apiBase, settings.requestTimeoutMs, demoModeForced]);
 
@@ -304,7 +305,7 @@ export function InferaProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (connectionStatus === 'connected') {
-      if (metricsPaused) return;
+      if (metricsPaused || spaceMode) return;
       void refreshMetrics();
       const id = window.setInterval(() => void refreshMetrics(), 2500);
       return () => window.clearInterval(id);

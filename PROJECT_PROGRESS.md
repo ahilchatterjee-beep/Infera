@@ -1,5 +1,24 @@
 # Mini LLM inference server
 
+## Layer 43 — Hosted response controls
+
+[#100](https://github.com/ahilchatterjee-beep/LLM/issues/100) on
+feature/43-longer-hosted-ui enables 1,024 tokens in hosted Chat, Playground,
+settings and stream validation. The default stays at 128 to conserve quota.
+
+## Layer 42 — Longer ZeroGPU replies
+
+[#99](https://github.com/ahilchatterjee-beep/LLM/issues/99) on
+feature/42-longer-zerogpu-replies raises the shared Space and web limit to
+1,024 tokens. The 60-second runtime ceiling and local limits stay unchanged.
+
+## Layer 40 — Infera on Vercel Hobby
+
+[#92](https://github.com/ahilchatterjee-beep/LLM/issues/92) on
+feature/40-vercel-frontend connects the static [frontend](frontend/README.md)
+to the public ZeroGPU generation API. The live client test verified
+conversation recall and token IDs.
+
 ## Layer 39 — ZeroGPU web API
 
 [#91](https://github.com/ahilchatterjee-beep/LLM/issues/91) on

@@ -1,3 +1,4 @@
+import { spaceMode } from '../../api/space';
 import { Activity, Command, Menu, Moon, SlidersHorizontal, Sun } from 'lucide-react';
 import { useInfera } from '../../state/store';
 import type { NavSection } from '../../types/infera';
@@ -75,7 +76,7 @@ export function TopBar() {
               <span className="hidden xl:inline font-mono text-[10.5px] text-[var(--text-muted)] tabular-nums">
                 {isLive && serverMetrics
                   ? `${formatNumber(serverMetrics.tokens_per_second, 1)} tok/s · Q ${serverMetrics.queue_length}/64 · Active ${serverMetrics.active_requests}/8`
-                  : `${inputLabel} input tokens · 8 active / 64 queue cap`}
+                  : spaceMode ? `Free ZeroGPU · ${outputLabel} output tokens` : `${inputLabel} input tokens · 8 active / 64 queue cap`}
               </span>
             </div>
           </div>
@@ -85,8 +86,8 @@ export function TopBar() {
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <div className="hidden xl:flex items-center gap-1.5">
             <DeviceBadge
-              device={isLive ? serverMetrics?.device?.toUpperCase() ?? 'Local Server' : 'Offline'}
-              precision={isLive ? serverMetrics?.precision?.toUpperCase() ?? 'Active' : 'Replay'}
+              device={isLive ? serverMetrics?.device?.toUpperCase() ?? (spaceMode ? 'ZeroGPU' : 'Local Server') : 'Offline'}
+              precision={isLive ? serverMetrics?.precision?.toUpperCase() ?? (spaceMode ? 'FP16' : 'Active') : 'Replay'}
             />
             <DataSourceBadge mode={isLive ? 'live' : 'replay'} compact />
           </div>

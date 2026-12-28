@@ -62,3 +62,24 @@ def test_stream_incomplete_unicode(reference, monkeypatch):
         tok, "decode", lambda ids, **kw: "\ufffd" if len(ids) == 1 else "🌐"
     )
     assert [s for _, s in chat.stream_tokens(model, tok, "hi", limit=2)] == ["", "🌐"]
+
+
+def test_web_duration():
+    assert chat.web_duration('{"max_new_tokens": 32}') == 13
+    assert chat.web_duration('{"max_new_tokens": 128}') == 21
+    assert chat.web_duration('{"max_new_tokens": 512}') == 53
+    assert chat.web_duration('{"max_new_tokens": 512}' + " " * 40000) == 60
+    for bad in ("invalid", "{}", "null", '{"max_new_tokens": 9999}'):
+        assert chat.web_duration(bad) == 10
+
+
+@pytest.mark.parametrize("limit", [513, 768, 1024])
+def test_long_web_request(limit):
+    assert chat.hosted_limit(limit) == limit
+    assert chat.web_duration('{"max_new_tokens": %d}' % limit) in range(53, 61)
+
+
+@pytest.mark.parametrize("limit", [0, True, 1024.5, 1025, "1024", None])
+def test_invalid_web_request(limit):
+    with pytest.raises(ValueError):
+        chat.hosted_limit(limit)
