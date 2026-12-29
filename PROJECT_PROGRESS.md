@@ -1,5 +1,12 @@
 # Mini LLM inference server
 
+## Layer 47 — Web citations
+
+[#108](https://github.com/ahilchatterjee-beep/Infera/issues/108) on
+feature/47-web-citations adds Web search alongside Wikipedia and Search off.
+Numbered references link to retrieved sources for that reply. The source
+list remains available if Qwen2 omits inline references.
+
 ## Layer 46 — Keyless web search
 
 [#107](https://github.com/ahilchatterjee-beep/Infera/issues/107) on
