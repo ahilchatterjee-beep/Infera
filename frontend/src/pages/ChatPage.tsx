@@ -1,4 +1,5 @@
 import { spaceMode } from '../api/space';
+import { groundedPrompt, retrieve } from '../api/retrieval';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { INPUT_TOKENS, MESSAGE_CHARS, charLabel, inputLabel } from '../api/contextLimits';
 import ReactMarkdown from 'react-markdown';
@@ -199,6 +200,7 @@ export function ChatPage() {
   const { pushToast } = useToast();
 
   const [input, setInput] = useState(activeConversation?.draft ?? '');
+  const [wiki, setWiki] = useState(false);
   const [streamingMsgId, setStreamingMsgId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [editingMsgId, setEditingMsgId] = useState<string | null>(null);
@@ -277,6 +279,7 @@ export function ChatPage() {
   };
 
   const runPrompt = async (promptText: string, replaceAt?: number) => {
+    const wikipedia = wiki;
     const trimmed = promptText.trim();
     if (!trimmed || trimmed.length > MESSAGE_CHARS || streamingMsgId) return;
 
@@ -299,6 +302,7 @@ export function ChatPage() {
     const asstMsg: ChatMessage = {
       id: asstId,
       role: 'assistant',
+      wikipedia,
       content: '',
       createdAt: new Date().toISOString(),
       status: 'sending',
@@ -400,7 +404,21 @@ export function ChatPage() {
     };
 
     if (isLive) {
-      await streamGenerate(apiBase, trimmed, params, controller.signal, callbacks, history);
+      let prompt = trimmed;
+      if (wikipedia) {
+        try {
+          const sources = await retrieve(trimmed, controller.signal);
+          if (controller.signal.aborted) return;
+          updateMessage(convId, asstId, { sources });
+          prompt = groundedPrompt(trimmed, sources);
+        } catch (error) {
+          if (!controller.signal.aborted) callbacks.onError(
+            error instanceof Error && error.message.includes('Wikipedia')
+              ? error.message : 'Wikipedia search failed. Please retry.');
+          return;
+        }
+      }
+      await streamGenerate(apiBase, prompt, params, controller.signal, callbacks, history);
     } else {
       await streamRecordedReplay(trimmed, controller.signal, callbacks);
     }
@@ -592,7 +610,7 @@ export function ChatPage() {
                       <div className="mb-1.5 flex flex-wrap items-center gap-2">
                         <span className="text-[13px] font-semibold text-[var(--text-primary)]">Infera</span>
                         <span className="font-mono text-[11px] text-[var(--text-muted)]">Qwen2-0.5B-Instruct</span>
-                        {msg.status === 'sending' && <Badge tone="info">Sending request…</Badge>}
+                        {msg.status === 'sending' && <Badge tone="info">{msg.wikipedia && !msg.sources ? 'Searching Wikipedia…' : 'Sending request…'}</Badge>}
                         {msg.status === 'queued' && <Badge tone="warning">Waiting in queue…</Badge>}
                         {msg.status === 'prefill' && <Badge tone="accent">Processing prompt…</Badge>}
                         {msg.status === 'generating' && <Badge tone="teal" dot pulse>Generating</Badge>}
@@ -646,7 +664,7 @@ export function ChatPage() {
                           ) : (
                             <div className="flex items-center gap-2 py-1 text-xs text-[var(--text-muted)]">
                               <span className="h-2 w-2 rounded-full bg-[var(--accent)] animate-infera-cursor" />
-                              <span>{msg.status === 'prefill' ? 'Prefilling prompt KV cache…' : 'Waiting for first token…'}</span>
+                              <span>{msg.status === 'stopped' ? 'Stopped' : msg.wikipedia && !msg.sources ? 'Finding relevant passages…' : msg.status === 'prefill' ? 'Prefilling prompt KV cache…' : 'Waiting for first token…'}</span>
                             </div>
                           )}
                         </div>
@@ -670,6 +688,20 @@ export function ChatPage() {
                           }}
                         />
                       )}
+
+                      {msg.sources?.length ? (
+                        <details className="mt-2 text-xs text-[var(--text-secondary)]">
+                          <summary className="cursor-pointer">Wikipedia sources ({msg.sources.length}) · Check the answer</summary>
+                          {msg.sources.map(({ id, title, excerpt }, i) => (
+                            <div className="mt-2 space-y-1 break-words" key={id}>
+                              <a className="underline" href={`https://en.wikipedia.org/?curid=${id}`} target="_blank" rel="noopener noreferrer">
+                                [{i + 1}] {title}
+                              </a>
+                              <p>{excerpt}</p>
+                            </div>
+                          ))}
+                        </details>
+                      ) : null}
 
                       {/* Action toolbar */}
                       {!isStreaming && msg.status !== 'error' && (
@@ -805,7 +837,14 @@ export function ChatPage() {
               className="block w-full resize-none bg-transparent px-4 pt-3.5 pb-2 text-[14.5px] leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:shadow-none"
             />
             <div className="flex flex-wrap items-center justify-between gap-2 px-3 pb-2.5">
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {spaceMode && (
+                  <button type="button" aria-pressed={wiki} disabled={!!streamingMsgId}
+                    onClick={() => setWiki(!wiki)}
+                    className="cursor-pointer rounded-full border border-[var(--border)] px-2.5 py-1 text-[11px] font-medium aria-pressed:border-[var(--border-accent)] aria-pressed:text-[var(--accent)]">
+                    Wikipedia {wiki ? 'on' : 'off'}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setConfigDrawerOpen(true)}
@@ -859,6 +898,7 @@ export function ChatPage() {
           </div>
 
           <p className="text-center text-[10.5px] text-[var(--text-muted)]">
+            {wiki && 'Name the topic in each question (500 characters max). Vercel sends keywords to English Wikipedia. '}
             {spaceMode ? 'Free ZeroGPU · Prompts and recent turns go to Hugging Face. Avoid sensitive information. Queues and daily limits apply. ' : publicOrigin && 'Public demo · Prompts and recent turns go to a shared server. Avoid sensitive information. '}
             {connectionStatus === 'connected'
               ? contextEstimate >= INPUT_TOKENS && historyEstimate > 0

@@ -1,5 +1,12 @@
 # Mini LLM inference server
 
+## Layer 45 — Wikipedia in hosted Chat
+
+[#104](https://github.com/ahilchatterjee-beep/Infera/issues/104) on
+feature/45-grounded-chat adds optional live retrieval before Qwen2 generation.
+The original question stays in history and the assistant turn lists the
+retrieved excerpts separately from model-generated citations.
+
 ## Layer 44 — Cloud retrieval
 
 [#103](https://github.com/ahilchatterjee-beep/Infera/issues/103) on
