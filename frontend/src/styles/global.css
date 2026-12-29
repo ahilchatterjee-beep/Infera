@@ -48,6 +48,10 @@
     box-shadow: var(--focus-ring);
   }
 
+  .infera-dial:focus-visible {
+    box-shadow: 0 0 0 1.5px var(--accent);
+  }
+
   ::-webkit-scrollbar {
     width: 7px;
     height: 7px;
@@ -150,25 +154,72 @@
   background: linear-gradient(90deg, transparent, var(--accent-violet), var(--accent), transparent);
 }
 
-/* Curved/beveled cockpit frame rails */
+/* Curved/beveled cockpit frame rails with subtle 3D panoramic perspective */
+.infera-wing-left {
+  transform-origin: left center;
+}
+.infera-wing-right {
+  transform-origin: right center;
+}
+@media (min-width: 1400px) {
+  .infera-perspective-stage {
+    perspective: 1800px;
+  }
+  .infera-wing-left {
+    transform: rotateY(4deg);
+    transition: transform 280ms var(--ease-standard), box-shadow 280ms var(--ease-standard);
+  }
+  .infera-wing-left:hover {
+    transform: rotateY(0deg);
+  }
+  .infera-wing-right {
+    transform: rotateY(-5deg);
+    transition: transform 280ms var(--ease-standard), box-shadow 280ms var(--ease-standard);
+  }
+  .infera-wing-right:hover {
+    transform: rotateY(0deg);
+  }
+}
+
 .infera-sidebar-surface {
   background:
-    linear-gradient(180deg, rgba(56, 232, 255, 0.05) 0%, transparent 25%, rgba(167, 139, 250, 0.04) 100%),
-    var(--sidebar-glass);
+    linear-gradient(180deg, rgba(0, 240, 255, 0.09) 0%, rgba(6, 13, 30, 0.72) 28%, rgba(16, 12, 34, 0.74) 100%);
   backdrop-filter: blur(var(--backdrop-blur));
   -webkit-backdrop-filter: blur(var(--backdrop-blur));
   border-right: 1px solid var(--border-strong);
-  box-shadow: 4px 0 30px rgba(0, 0, 0, 0.32), inset -1px 0 0 rgba(56, 232, 255, 0.12);
+  box-shadow: 6px 0 38px rgba(0, 0, 0, 0.45), inset -1px 0 0 rgba(0, 240, 255, 0.24);
 }
 
 .infera-right-hud-surface {
   background:
-    linear-gradient(180deg, rgba(167, 139, 250, 0.05) 0%, transparent 30%, rgba(56, 232, 255, 0.05) 100%),
-    var(--sidebar-glass);
+    linear-gradient(180deg, rgba(179, 102, 255, 0.09) 0%, rgba(6, 13, 30, 0.72) 32%, rgba(0, 240, 255, 0.07) 100%);
   backdrop-filter: blur(var(--backdrop-blur));
   -webkit-backdrop-filter: blur(var(--backdrop-blur));
   border-left: 1px solid var(--border-strong);
-  box-shadow: -4px 0 30px rgba(0, 0, 0, 0.32), inset 1px 0 0 rgba(167, 139, 250, 0.12);
+  box-shadow: -6px 0 38px rgba(0, 0, 0, 0.45), inset 1px 0 0 rgba(179, 102, 255, 0.28);
+}
+
+[data-theme='light'] .infera-sidebar-surface {
+  background: linear-gradient(180deg, rgba(229, 240, 252, 0.90) 0%, rgba(235, 243, 253, 0.88) 100%);
+}
+[data-theme='light'] .infera-right-hud-surface {
+  background: linear-gradient(180deg, rgba(237, 233, 254, 0.88) 0%, rgba(224, 242, 254, 0.90) 100%);
+}
+
+/* Sweeping arched spacecraft console dock */
+.infera-synapse-dock {
+  position: relative;
+  background:
+    linear-gradient(180deg, rgba(0, 240, 255, 0.16) 0%, rgba(12, 24, 48, 0.92) 22%, rgba(4, 9, 20, 0.98) 100%);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1.5px solid rgba(0, 240, 255, 0.48);
+  border-bottom: 0;
+  box-shadow:
+    0 -14px 52px rgba(0, 0, 0, 0.72),
+    0 0 34px rgba(0, 240, 255, 0.24),
+    inset 0 2px 0 rgba(165, 243, 252, 0.55),
+    inset 0 -8px 24px rgba(139, 92, 246, 0.14);
 }
 
 .infera-topbar-surface {

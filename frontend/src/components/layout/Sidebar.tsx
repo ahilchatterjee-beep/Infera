@@ -28,12 +28,12 @@ import { downloadTextFile, getConversationGroup } from '../../utils/format';
 import { ConfirmDialog, InferaLogo, Input, Modal, SearchInput, useToast } from '../ui';
 
 const NAV_ITEMS: Array<{ id: NavSection; label: string; icon: React.ReactNode; badge?: string }> = [
-  { id: 'chat', label: 'Chat', icon: <MessageSquare className="h-[18px] w-[18px]" /> },
-  { id: 'playground', label: 'Playground', icon: <FlaskConical className="h-[18px] w-[18px]" /> },
-  { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard className="h-[18px] w-[18px]" /> },
-  { id: 'engine', label: 'Engine Visualization', icon: <Cpu className="h-[18px] w-[18px]" />, badge: 'LIVE' },
-  { id: 'benchmarks', label: 'Benchmarks', icon: <ChartNoAxesCombined className="h-[18px] w-[18px]" /> },
-  { id: 'tokens', label: 'Token Inspector', icon: <Braces className="h-[18px] w-[18px]" /> },
+  { id: 'chat', label: 'Chat', icon: <MessageSquare className="h-[17px] w-[17px]" /> },
+  { id: 'playground', label: 'Playground', icon: <FlaskConical className="h-[17px] w-[17px]" /> },
+  { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard className="h-[17px] w-[17px]" /> },
+  { id: 'engine', label: 'Engine Visualization', icon: <Cpu className="h-[17px] w-[17px]" />, badge: 'LIVE' },
+  { id: 'benchmarks', label: 'Benchmarks', icon: <ChartNoAxesCombined className="h-[17px] w-[17px]" /> },
+  { id: 'tokens', label: 'Token Inspector', icon: <Braces className="h-[17px] w-[17px]" /> },
 ];
 
 const GROUP_ORDER = ['Pinned', 'Today', 'Yesterday', 'Previous 7 days', 'Previous 30 days', 'Older'];
@@ -50,6 +50,52 @@ function highlightMatch(text: string, query: string): React.ReactNode {
       </mark>
       {text.slice(idx + query.length)}
     </>
+  );
+}
+
+/**
+ * Compact Left Spatial HUD Pathway Topology mirroring the branching node
+ * diagram in the orbital cockpit reference image, faithfully mapping Infera's real pipeline.
+ */
+function PathwayTopologyMini({ active }: { active: boolean }) {
+  return (
+    <div className="mx-3 mb-2 rounded-[10px] border border-[var(--border)] bg-[var(--code-bg)]/75 px-2.5 py-2">
+      <div className="mb-1 flex items-center justify-between font-mono text-[9px] uppercase tracking-[0.14em] text-[var(--text-muted)]">
+        <span>Inference Pathway</span>
+        <span className={active ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'}>
+          {active ? 'ACTIVE' : 'STANDBY'}
+        </span>
+      </div>
+      <svg viewBox="0 0 200 48" className="w-full h-[40px]" aria-hidden="true">
+        <path
+          d="M12 24 L46 12 L84 12 L116 24 L152 24 L188 12 M46 12 L84 36 L116 24 M152 24 L188 36"
+          fill="none"
+          stroke={active ? 'var(--accent)' : 'var(--border-strong)'}
+          strokeWidth="1.2"
+          strokeDasharray={active ? '4 4' : undefined}
+          className={active ? 'animate-infera-flow' : ''}
+        />
+        {[
+          [12, 24, '#FBBF24'],
+          [46, 12, '#38E8FF'],
+          [84, 12, '#38E8FF'],
+          [84, 36, '#A78BFA'],
+          [116, 24, '#38E8FF'],
+          [152, 24, '#A78BFA'],
+          [188, 12, '#34D399'],
+          [188, 36, '#38E8FF'],
+        ].map(([x, y, fill], i) => (
+          <circle
+            key={i}
+            cx={x as number}
+            cy={y as number}
+            r={active ? 3.2 : 2.6}
+            fill={fill as string}
+            style={active ? { filter: `drop-shadow(0 0 4px ${fill})` } : undefined}
+          />
+        ))}
+      </svg>
+    </div>
   );
 }
 
@@ -73,6 +119,7 @@ export function Sidebar() {
     settings,
     apiBase,
     setShortcutsOpen,
+    backdropActivity,
   } = useInfera();
   const { pushToast } = useToast();
 
@@ -109,10 +156,12 @@ export function Sidebar() {
 
   const statusLabel =
     connectionStatus === 'connected'
-      ? 'Connected'
+      ? 'Neural Link Active'
       : connectionStatus === 'checking'
-      ? 'Checking…'
-      : spaceMode ? 'Space unavailable' : 'Offline · Replay';
+      ? 'Probing…'
+      : spaceMode
+      ? 'Space unavailable'
+      : 'Offline · Replay';
 
   const content = (isMobileDrawer: boolean) => {
     const collapsed = !isMobileDrawer && sidebarCollapsed;
@@ -121,11 +170,12 @@ export function Sidebar() {
         aria-label="Primary navigation"
         className={cn(
           'infera-sidebar-surface relative z-20 flex h-full flex-col transition-all duration-[var(--dur-panel)] select-none shrink-0',
-          isMobileDrawer ? 'w-[280px]' : collapsed ? 'w-[64px]' : 'w-[248px]'
+          !isMobileDrawer && 'infera-wing-left',
+          isMobileDrawer ? 'w-[280px]' : collapsed ? 'w-[68px]' : 'w-[248px]'
         )}
       >
         {/* Brand header */}
-        <div className={cn('flex items-center px-3.5 pt-4 pb-3', collapsed ? 'justify-center flex-col gap-2' : 'justify-between')}>
+        <div className={cn('flex items-center px-3.5 pt-3.5 pb-2.5', collapsed ? 'justify-center flex-col gap-2' : 'justify-between')}>
           <button
             type="button"
             onClick={() => {
@@ -134,14 +184,14 @@ export function Sidebar() {
             }}
             className="flex items-center gap-2.5 text-left cursor-pointer group"
           >
-            <InferaLogo size={collapsed ? 28 : 34} glow />
+            <InferaLogo size={collapsed ? 30 : 36} glow />
             {!collapsed && (
               <div className="min-w-0">
-                <span className="block text-[19px] font-semibold tracking-tight leading-none text-[var(--text-primary)]">
-                  Infera
+                <span className="block font-display text-[19px] font-bold tracking-[0.04em] leading-none text-[var(--text-primary)]">
+                  INFERA
                 </span>
-                <span className="block mt-1 text-[9.5px] font-medium uppercase tracking-[0.14em] text-[var(--text-muted)]">
-                  {spaceMode ? 'Hugging Face ZeroGPU' : 'Local LLM Platform'}
+                <span className="block mt-1 font-mono text-[8.5px] font-medium uppercase tracking-[0.18em] text-[var(--accent)]">
+                  {spaceMode ? 'Hugging Face ZeroGPU' : 'Orbital LLM Platform'}
                 </span>
               </div>
             )}
@@ -162,37 +212,37 @@ export function Sidebar() {
               onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
               aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              className="rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer"
+              className="rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--accent)] cursor-pointer"
             >
               {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
             </button>
           )}
         </div>
 
-        {/* Local server badge matching reference image */}
+        {/* Server link card */}
         {!collapsed && (
-          <div className="px-3 pb-3">
+          <div className="px-3 pb-2.5">
             <button
               type="button"
               onClick={() => {
                 setActiveSection('settings');
                 setMobileNavOpen(false);
               }}
-              className="flex w-full items-center gap-2 rounded-[10px] border border-[var(--border)] bg-[var(--surface)]/80 px-2.5 py-2 text-left hover:border-[var(--border-accent)] transition-colors cursor-pointer"
+              className="flex w-full items-center gap-2 rounded-[10px] border border-[var(--border)] bg-[var(--code-bg)]/80 px-2.5 py-1.5 text-left hover:border-[var(--border-strong)] transition-colors cursor-pointer"
             >
               <span className={cn('h-2 w-2 rounded-full shrink-0', statusColor, connectionStatus === 'connected' && 'animate-infera-live-dot')} />
               <div className="min-w-0 flex-1">
-                <p className="truncate font-mono text-[11px] font-medium text-[var(--text-primary)]">
+                <p className="truncate font-mono text-[10.5px] font-medium text-[var(--text-primary)]">
                   {apiBase === '/api' ? window.location.host + apiBase : apiBase.replace(/^https?:\/\//, '')}
                 </p>
-                <p className="text-[10.5px] text-[var(--text-muted)]">{statusLabel}</p>
+                <p className="text-[10px] text-[var(--text-muted)]">{statusLabel}</p>
               </div>
             </button>
           </div>
         )}
 
-        {/* Primary CTA: New Chat */}
-        <div className="px-3 pb-3">
+        {/* Primary CTA */}
+        <div className="px-3 pb-2.5">
           <button
             type="button"
             onClick={() => {
@@ -201,7 +251,7 @@ export function Sidebar() {
             }}
             title="New Chat"
             className={cn(
-              'flex w-full items-center rounded-[10px] border border-indigo-400/35 [background:var(--cta-gradient)] hover:[background:var(--cta-gradient-hover)] text-white font-medium text-sm shadow-[0_0_22px_rgba(99,102,241,0.30)] transition-all cursor-pointer active:scale-[0.98]',
+              'flex w-full items-center rounded-[10px] border border-cyan-300/45 [background:var(--cta-gradient)] hover:[background:var(--cta-gradient-hover)] text-white font-medium text-sm shadow-[0_0_24px_rgba(56,232,255,0.28)] transition-all cursor-pointer active:scale-[0.98]',
               collapsed ? 'h-9 justify-center' : 'h-9 justify-between px-3'
             )}
           >
@@ -210,7 +260,7 @@ export function Sidebar() {
               {!collapsed && <span>New Chat</span>}
             </span>
             {!collapsed && (
-              <kbd className="rounded bg-white/15 px-1.5 py-0.5 font-mono text-[10px] text-white/90">
+              <kbd className="rounded bg-white/15 px-1.5 py-0.5 font-mono text-[9.5px] text-white/90">
                 Alt+N
               </kbd>
             )}
@@ -231,21 +281,21 @@ export function Sidebar() {
                   setMobileNavOpen(false);
                 }}
                 className={cn(
-                  'flex w-full items-center rounded-[9px] text-[13.5px] font-medium transition-all duration-[var(--dur-hover)] cursor-pointer border',
-                  collapsed ? 'h-9 justify-center px-0' : 'h-9 justify-between px-2.5',
+                  'flex w-full items-center rounded-[9px] text-[13px] font-medium transition-all duration-[var(--dur-hover)] cursor-pointer border',
+                  collapsed ? 'h-9 justify-center px-0' : 'h-8.5 justify-between px-2.5',
                   active
-                    ? 'bg-[var(--surface-selected)]/90 text-[var(--text-primary)] border-[var(--border-accent)] shadow-[inset_2px_0_0_var(--accent)]'
-                    : 'text-[var(--text-secondary)] border-transparent hover:bg-[var(--surface-hover)]/75 hover:text-[var(--text-primary)]'
+                    ? 'bg-[var(--surface-selected)]/85 text-[var(--text-primary)] border-[var(--border-strong)] shadow-[inset_2px_0_0_var(--accent),var(--glow-cyan)]'
+                    : 'text-[var(--text-secondary)] border-transparent hover:bg-[var(--surface-hover)]/70 hover:text-[var(--text-primary)]'
                 )}
               >
                 <span className="inline-flex items-center gap-2.5 min-w-0">
-                  <span className={cn(active ? 'text-[var(--accent-hover)]' : 'text-[var(--text-muted)]')}>
+                  <span className={cn(active ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]')}>
                     {item.icon}
                   </span>
                   {!collapsed && <span className="truncate">{item.label}</span>}
                 </span>
                 {!collapsed && item.badge && (
-                  <span className="rounded-full border border-[var(--border-glow)] bg-[var(--chart-secondary-soft)] px-1.5 py-0.5 text-[9.5px] font-semibold tracking-wider text-[var(--chart-secondary)]">
+                  <span className="rounded-full border border-[var(--border-glow)] bg-[var(--accent-soft)] px-1.5 py-0.5 font-mono text-[9px] font-semibold tracking-wider text-[var(--accent)]">
                     {item.badge}
                   </span>
                 )}
@@ -260,36 +310,43 @@ export function Sidebar() {
               setMobileNavOpen(false);
             }}
             className={cn(
-              'flex w-full items-center rounded-[9px] text-[13.5px] font-medium transition-all duration-[var(--dur-hover)] cursor-pointer border',
-              collapsed ? 'h-9 justify-center px-0' : 'h-9 gap-2.5 px-2.5',
+              'flex w-full items-center rounded-[9px] text-[13px] font-medium transition-all duration-[var(--dur-hover)] cursor-pointer border',
+              collapsed ? 'h-9 justify-center px-0' : 'h-8.5 gap-2.5 px-2.5',
               activeSection === 'settings'
-                ? 'bg-[var(--surface-selected)]/90 text-[var(--text-primary)] border-[var(--border-accent)] shadow-[inset_2px_0_0_var(--accent)]'
-                : 'text-[var(--text-secondary)] border-transparent hover:bg-[var(--surface-hover)]/75 hover:text-[var(--text-primary)]'
+                ? 'bg-[var(--surface-selected)]/85 text-[var(--text-primary)] border-[var(--border-strong)] shadow-[inset_2px_0_0_var(--accent),var(--glow-cyan)]'
+                : 'text-[var(--text-secondary)] border-transparent hover:bg-[var(--surface-hover)]/70 hover:text-[var(--text-primary)]'
             )}
           >
-            <span className={cn(activeSection === 'settings' ? 'text-[var(--accent-hover)]' : 'text-[var(--text-muted)]')}>
-              <Settings className="h-[18px] w-[18px]" />
+            <span className={cn(activeSection === 'settings' ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]')}>
+              <Settings className="h-[17px] w-[17px]" />
             </span>
             {!collapsed && <span>Settings</span>}
           </button>
         </nav>
 
+        {/* Mini Spatial HUD Pathway + 3-card live telemetry gauges */}
+        {!collapsed && (
+          <div className="mt-2.5 space-y-1.5">
+            <PathwayTopologyMini active={backdropActivity === 'decoding' || backdropActivity === 'prefill'} />
+          </div>
+        )}
+
         {/* Conversation history */}
         {!collapsed && (
-          <div className="mt-4 flex min-h-0 flex-1 flex-col border-t border-[var(--border)]/80 pt-3">
+          <div className="flex min-h-0 flex-1 flex-col border-t border-[var(--border)]/80 pt-2.5">
             <div className="px-3 pb-2">
               <div className="mb-1.5 flex items-center justify-between">
-                <span className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[var(--text-muted)]">
-                  Conversation History
+                <span className="font-display text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">
+                  Session Log
                 </span>
-                <span className="font-mono text-[10px] text-[var(--text-muted)] tabular-nums">
+                <span className="font-mono text-[10px] text-[var(--accent)] tabular-nums">
                   {conversations.length}
                 </span>
               </div>
               <SearchInput value={search} onChange={setSearch} placeholder="Search chats…" />
             </div>
 
-            <div className="flex-1 overflow-y-auto px-2 pb-2 space-y-3">
+            <div className="flex-1 overflow-y-auto px-2 pb-2 space-y-2.5">
               {grouped.length === 0 ? (
                 <div className="px-2 py-6 text-center text-xs text-[var(--text-muted)]">
                   No matching conversations.
@@ -297,8 +354,8 @@ export function Sidebar() {
               ) : (
                 grouped.map((group) => (
                   <div key={group.label}>
-                    <p className="px-2 pb-1 text-[10px] font-medium uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-1">
-                      {group.label === 'Pinned' && <Pin className="h-2.5 w-2.5" />}
+                    <p className="px-2 pb-1 text-[9.5px] font-mono uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-1">
+                      {group.label === 'Pinned' && <Pin className="h-2.5 w-2.5 text-[var(--accent-amber)]" />}
                       {group.label}
                     </p>
                     <div className="space-y-0.5">
@@ -314,10 +371,10 @@ export function Sidebar() {
                                 setMobileNavOpen(false);
                               }}
                               className={cn(
-                                'flex w-full items-center justify-between rounded-[8px] px-2 py-1.5 text-left text-[12.5px] transition-colors cursor-pointer',
+                                'flex w-full items-center justify-between rounded-[8px] px-2 py-1.5 text-left text-[12px] transition-colors cursor-pointer border',
                                 isActive
-                                  ? 'bg-[var(--surface-selected)] text-[var(--text-primary)] font-medium'
-                                  : 'text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]/75 hover:text-[var(--text-primary)]'
+                                  ? 'bg-[var(--surface-selected)]/80 border-[var(--border)] text-[var(--text-primary)] font-medium'
+                                  : 'border-transparent text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]/65 hover:text-[var(--text-primary)]'
                               )}
                             >
                               <span className="truncate pr-6">{highlightMatch(conv.title, search)}</span>
@@ -377,11 +434,7 @@ export function Sidebar() {
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    downloadTextFile(
-                                      `infera-${conv.id}.json`,
-                                      JSON.stringify(conv, null, 2),
-                                      'application/json'
-                                    );
+                                    downloadTextFile(`infera-${conv.id}.json`, JSON.stringify(conv, null, 2), 'application/json');
                                     pushToast('Conversation exported', 'success');
                                     setMenuOpenId(null);
                                   }}
@@ -419,28 +472,26 @@ export function Sidebar() {
         )}
 
         {/* Footer metadata */}
-        <div className={cn('mt-auto border-t border-[var(--border)]/80 px-3 py-2.5 text-[11px] text-[var(--text-muted)]', collapsed && 'flex flex-col items-center gap-2 px-1')}>
+        <div className={cn('mt-auto border-t border-[var(--border)]/80 px-3 py-2 text-[10.5px] text-[var(--text-muted)]', collapsed && 'flex flex-col items-center gap-2 px-1')}>
           {!collapsed ? (
             <>
               <div className="flex items-center justify-between gap-2">
-                <span className="truncate font-mono text-[10.5px] text-[var(--text-secondary)]">
-                  Qwen2-0.5B-Instruct
-                </span>
+                <span className="truncate font-mono text-[10px] text-[var(--text-secondary)]">Qwen2-0.5B-Instruct</span>
                 <span className="font-mono text-[10px]">v0.1.0</span>
               </div>
-              <div className="mt-1.5 flex items-center justify-between gap-2">
+              <div className="mt-1 flex items-center justify-between gap-2">
                 <button
                   type="button"
                   onClick={() => setShortcutsOpen(true)}
-                  className="inline-flex items-center gap-1 text-[11px] hover:text-[var(--text-primary)] cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[10.5px] hover:text-[var(--accent)] cursor-pointer"
                 >
                   <HelpCircle className="h-3.5 w-3.5" /> Shortcuts
                 </button>
                 <a
-                  href="https://github.com/ahilchatterjee-beep/LLM"
+                  href="https://github.com/ahilchatterjee-beep/Infera"
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-[11px] hover:text-[var(--text-primary)]"
+                  className="inline-flex items-center gap-1 text-[10.5px] hover:text-[var(--accent)]"
                 >
                   GitHub <ExternalLink className="h-3 w-3" />
                 </a>
@@ -452,7 +503,7 @@ export function Sidebar() {
               onClick={() => setShortcutsOpen(true)}
               title="Keyboard shortcuts"
               aria-label="Keyboard shortcuts"
-              className="rounded p-1.5 hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer"
+              className="rounded p-1.5 hover:bg-[var(--surface-hover)] hover:text-[var(--accent)] cursor-pointer"
             >
               <HelpCircle className="h-4 w-4" />
             </button>
@@ -468,7 +519,7 @@ export function Sidebar() {
 
       {mobileNavOpen && (
         <div
-          className="fixed inset-0 z-50 flex md:hidden bg-black/60 backdrop-blur-[2px]"
+          className="fixed inset-0 z-50 flex md:hidden bg-black/65 backdrop-blur-[2px]"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) setMobileNavOpen(false);
           }}
@@ -477,7 +528,6 @@ export function Sidebar() {
         </div>
       )}
 
-      {/* Rename Modal */}
       <Modal
         open={!!renameTarget}
         onClose={() => setRenameTarget(null)}
@@ -485,11 +535,7 @@ export function Sidebar() {
         maxWidth="max-w-sm"
         footer={
           <>
-            <button
-              type="button"
-              onClick={() => setRenameTarget(null)}
-              className="rounded-lg px-3 py-1.5 text-xs text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
-            >
+            <button type="button" onClick={() => setRenameTarget(null)} className="rounded-lg px-3 py-1.5 text-xs text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer">
               Cancel
             </button>
             <button
@@ -498,7 +544,7 @@ export function Sidebar() {
                 if (renameTarget) renameConversation(renameTarget.id, renameTarget.title);
                 setRenameTarget(null);
               }}
-              className="rounded-lg bg-[var(--accent)] px-3 py-1.5 text-xs font-medium text-white hover:bg-[var(--accent-strong)] cursor-pointer"
+              className="rounded-lg bg-[var(--accent)] px-3 py-1.5 text-xs font-medium text-[#040812] hover:bg-[var(--accent-hover)] cursor-pointer"
             >
               Save
             </button>
@@ -519,7 +565,6 @@ export function Sidebar() {
         />
       </Modal>
 
-      {/* Delete Confirm */}
       <ConfirmDialog
         open={!!deleteTarget}
         title="Delete conversation?"

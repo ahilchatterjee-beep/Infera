@@ -3,7 +3,7 @@ import { citationParts, prepareQuestion, SearchError, sourceLink, type SearchMod
 import type { SearchPreference } from '../api/searchDecision';
 import { decideTurn } from '../api/followUp';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { INPUT_TOKENS, MESSAGE_CHARS, charLabel, inputLabel } from '../api/contextLimits';
+import { DEFAULT_OUTPUT_TOKENS, INPUT_TOKENS, MAX_OUTPUT_TOKENS, MESSAGE_CHARS, charLabel, inputLabel } from '../api/contextLimits';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
@@ -18,6 +18,7 @@ import {
   ChevronUp,
   Code2,
   Copy,
+  Dice5,
   Lightbulb,
   Pencil,
   RefreshCw,
@@ -28,6 +29,7 @@ import {
   ThumbsDown,
   ThumbsUp,
   Trash2,
+  User,
   WifiOff,
 } from 'lucide-react';
 import { chatHistory, publicOrigin, streamGenerate, streamRecordedReplay } from '../api/inferaClient';
@@ -37,11 +39,14 @@ import type { ChatMessage, ResponseStats, TokenEvent } from '../types/infera';
 import { cn } from '../utils/cn';
 import { estimateTokens, formatDurationMs, formatNumber, formatTimeShort, makeId } from '../utils/format';
 import { Badge, Button, CodeBlock, DataSourceBadge, InferaLogo, useToast } from '../components/ui';
+import { LivingCoreEntity } from '../components/orbital/LivingCoreEntity';
+import { RotaryDial } from '../components/orbital/RotaryDial';
+import { SynapseWaveform } from '../components/orbital/SynapseWaveform';
 
 const STARTER_ICONS = [
-  <Lightbulb key="l" className="h-4 w-4 text-[var(--chart-secondary)]" />,
-  <Code2 key="c" className="h-4 w-4 text-[var(--accent-hover)]" />,
-  <Sparkles key="s" className="h-4 w-4 text-[var(--accent-violet)]" />,
+  <Lightbulb key="l" className="h-4 w-4 text-[var(--accent)]" />,
+  <Code2 key="c" className="h-4 w-4 text-[var(--accent-violet)]" />,
+  <Sparkles key="s" className="h-4 w-4 text-[var(--accent-amber)]" />,
   <Braces key="b" className="h-4 w-4 text-[var(--info)]" />,
 ];
 
@@ -71,16 +76,16 @@ function ResponseStatsBar({
   };
 
   return (
-    <div className="mt-3 rounded-[10px] border border-[var(--border)] bg-[var(--surface)]/70">
+    <div className="mt-2.5 rounded-[10px] border border-[var(--border)] bg-[var(--code-bg)]/75">
       <button
         type="button"
         onClick={() => setExpanded((v) => !v)}
-        className="flex w-full flex-wrap items-center justify-between gap-2 px-3 py-1.5 text-[11.5px] font-mono tabular-nums text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+        className="flex w-full flex-wrap items-center justify-between gap-2 px-3 py-1.5 text-[11px] font-mono tabular-nums text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
       >
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span>{stats.generatedTokens} tokens</span>
           {stats.throughputTokS !== null && (
-            <span className="text-[var(--chart-secondary)]">{stats.throughputTokS.toFixed(1)} tok/s</span>
+            <span className="text-[var(--accent)]">{stats.throughputTokS.toFixed(1)} tok/s</span>
           )}
           <span>{stats.ttftMs !== null ? `${stats.ttftMs} ms TTFT` : 'TTFT —'}</span>
           <span>{formatDurationMs(stats.totalLatencyMs)}</span>
@@ -90,7 +95,7 @@ function ResponseStatsBar({
             </span>
           )}
         </div>
-        <span className="inline-flex items-center gap-1 text-[11px] font-sans text-[var(--text-muted)]">
+        <span className="inline-flex items-center gap-1 text-[10.5px] font-sans text-[var(--text-muted)]">
           Details {expanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
         </span>
       </button>
@@ -101,7 +106,7 @@ function ResponseStatsBar({
             <DataSourceBadge mode={stats.source === 'live-browser' ? 'live' : 'replay'} />
             <span className="text-[11px] text-[var(--text-muted)]">{stats.timingNote}</span>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5 text-[11.5px]">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 text-[11px]">
             {[
               ['Input tokens', stats.inputTokens !== null ? String(stats.inputTokens) : 'Unavailable'],
               ['Generated tokens', String(stats.generatedTokens)],
@@ -117,14 +122,14 @@ function ResponseStatsBar({
               ['Temp / Top-P / Seed', `${stats.temperature} / ${stats.topP} / ${stats.seed ?? 'null'}`],
             ].map(([label, val]) => (
               <div key={label} className="rounded-[7px] border border-[var(--border)] bg-[var(--surface-elevated)]/60 px-2.5 py-1.5">
-                <p className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">{label}</p>
+                <p className="text-[9.5px] uppercase tracking-wider text-[var(--text-muted)]">{label}</p>
                 <p className="mt-0.5 truncate font-mono tabular-nums text-[var(--text-primary)]">{val}</p>
               </div>
             ))}
           </div>
 
           {prevStats && stats.throughputTokS !== null && prevStats.throughputTokS !== null && (
-            <div className="rounded-[8px] border border-[var(--border-accent)] bg-[var(--accent-soft)] px-3 py-2 text-[11.5px] font-mono tabular-nums text-[var(--text-secondary)]">
+            <div className="rounded-[8px] border border-[var(--border-accent)] bg-[var(--accent-violet-soft)] px-3 py-2 text-[11px] font-mono tabular-nums text-[var(--text-secondary)]">
               vs previous response:{' '}
               <span className="text-[var(--text-primary)]">
                 {stats.throughputTokS >= prevStats.throughputTokS ? '+' : ''}
@@ -196,7 +201,15 @@ function MessageMarkdown({ content }: { content: string }) {
   );
 }
 
-export function ChatPage() {
+export function ChatPage({
+  showCore = true,
+  speedMultiplier = 1,
+  onChangeSpeed,
+}: {
+  showCore?: boolean;
+  speedMultiplier?: number;
+  onChangeSpeed?: (next: number) => void;
+}) {
   const {
     activeConversation,
     activeConversationId,
@@ -206,8 +219,10 @@ export function ChatPage() {
     truncateFromMessage,
     setConversationDraft,
     params,
+    setParams,
     settings,
     updateSettings,
+    resolvedTheme,
     connectionStatus,
     serverMetrics,
     apiBase,
@@ -215,6 +230,7 @@ export function ChatPage() {
     setConfigDrawerOpen,
     setActiveSection,
     setInspectedTokens,
+    backdropActivity,
     setBackdropActivity,
   } = useInfera();
   const { pushToast } = useToast();
@@ -244,7 +260,7 @@ export function ChatPage() {
     const el = textareaRef.current;
     if (!el) return;
     el.style.height = 'auto';
-    el.style.height = `${Math.min(180, Math.max(44, el.scrollHeight))}px`;
+    el.style.height = `${Math.min(130, Math.max(38, el.scrollHeight))}px`;
   }, [input]);
 
   const messages = activeConversation?.messages ?? [];
@@ -304,7 +320,6 @@ export function ChatPage() {
   const runPrompt = async (promptText: string, replaceAt?: number) => {
     const trimmed = promptText.trim();
     if (!trimmed || trimmed.length > MESSAGE_CHARS || streamingMsgId) return;
-    // Edits, starter prompts and retries may differ from the current draft.
     const decision = decideTurn(preference, trimmed, messages, replaceAt);
 
     const convId = activeConversationId || createConversation();
@@ -468,10 +483,10 @@ export function ChatPage() {
 
   const maxWidthClass =
     settings.chatMaxWidth === 'narrow'
-      ? 'max-w-[720px]'
+      ? 'max-w-[740px]'
       : settings.chatMaxWidth === 'wide'
-      ? 'max-w-[960px]'
-      : 'max-w-[820px]';
+      ? 'max-w-[1040px]'
+      : 'max-w-[920px]';
 
   const assistantStatsList = messages.filter((m) => m.role === 'assistant' && m.stats).map((m) => m.stats!);
 
@@ -479,7 +494,7 @@ export function ChatPage() {
     <div className="relative flex h-full flex-col overflow-hidden">
       {/* Offline / Disconnected Banner */}
       {connectionStatus === 'disconnected' && (
-        <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--info-soft)]/80 px-4 py-2 text-xs text-[var(--text-primary)] backdrop-blur-md">
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--info-soft)]/80 px-4 py-1.5 text-xs text-[var(--text-primary)] backdrop-blur-md">
           <span className="inline-flex items-center gap-2">
             <WifiOff className="h-3.5 w-3.5 text-[var(--info)] shrink-0" />
             <span>
@@ -498,23 +513,26 @@ export function ChatPage() {
         </div>
       )}
 
-      {/* Message Scroll Area */}
-      <div ref={scrollRef} onScroll={handleScroll} className="flex-1 overflow-y-auto px-4 md:px-6">
-        <div className={cn('mx-auto w-full py-6 md:py-10', maxWidthClass)}>
+      {/* Main Panoramic Orbital Stage: Left Helix Stream + Right Always-On Living Core */}
+      <div className="relative flex min-h-0 flex-1 overflow-hidden">
+        <div ref={scrollRef} onScroll={handleScroll} className="min-w-0 flex-1 overflow-y-auto px-4 md:px-5">
+          <div className={cn('mx-auto w-full py-4 md:py-6', showCore ? 'max-w-[780px]' : maxWidthClass)}>
           {messages.length === 0 ? (
-            /* Empty conversation welcome screen */
-            <div className="flex flex-col items-center justify-center py-6 md:py-14 text-center animate-infera-enter">
-              <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-[18px] border border-[var(--border-accent)] bg-[var(--surface-glass)] backdrop-blur-md shadow-[var(--glow-indigo)]">
-                <InferaLogo size={40} glow />
+            /* Orbital Hero Welcome State */
+            <div className="flex flex-col justify-center gap-5 py-4 md:py-8 animate-infera-enter">
+              <div>
+                <p className="font-mono text-[10.5px] uppercase tracking-[0.22em] text-[var(--accent)] mb-2">
+                  The Temporal Conversational Helix
+                </p>
+                <h1 className="font-display text-[28px] md:text-[34px] font-bold tracking-tight leading-[1.15] text-[var(--text-primary)] drop-shadow-[0_0_16px_rgba(0,240,255,0.22)]">
+                  What would you like to explore?
+                </h1>
+                <p className="mt-2 max-w-lg text-[13.5px] leading-relaxed text-[var(--text-secondary)]">
+                  Ask a question, spin the hardware dials below, or inspect how custom Qwen2 inference streams tokens in real time.
+                </p>
               </div>
-              <h1 className="text-[28px] md:text-[32px] font-semibold tracking-tight text-[var(--text-primary)]">
-                What would you like to explore?
-              </h1>
-              <p className="mt-2.5 max-w-lg text-[14.5px] leading-relaxed text-[var(--text-secondary)]">
-                Ask a question, experiment with generation settings, or explore how language model inference works.
-              </p>
 
-              <div className="mt-8 grid w-full grid-cols-1 sm:grid-cols-2 gap-3 text-left">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {STARTER_PROMPTS.map((item, idx) => (
                   <button
                     key={item.id}
@@ -523,40 +541,62 @@ export function ChatPage() {
                       setInput(item.prompt);
                       textareaRef.current?.focus();
                     }}
-                    className="group infera-glass rounded-[12px] p-4 transition-all duration-[var(--dur-hover)] hover:border-[var(--border-accent)] hover:bg-[var(--surface-elevated-glass)] cursor-pointer text-left"
+                    className="group infera-glass-accent rounded-[12px] p-3.5 transition-all duration-[var(--dur-hover)] hover:shadow-[0_0_28px_rgba(0,240,255,0.34)] cursor-pointer text-left"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
+                      <span className="inline-flex items-center gap-2 font-display text-xs font-semibold text-[var(--text-primary)]">
                         {STARTER_ICONS[idx]}
                         {item.category}
                       </span>
-                      <ArrowUp className="h-3.5 w-3.5 rotate-45 text-[var(--text-muted)] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--accent-hover)]" />
+                      <ArrowUp className="h-3.5 w-3.5 rotate-45 text-[var(--text-muted)] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--accent)]" />
                     </div>
-                    <p className="mt-2 text-[13px] leading-relaxed text-[var(--text-secondary)]">
+                    <p className="mt-1.5 text-[12.5px] leading-relaxed text-[var(--text-secondary)]">
                       “{item.prompt}”
                     </p>
                   </button>
                 ))}
               </div>
 
-              <div className="mt-6 flex flex-wrap items-center justify-center gap-2 text-xs text-[var(--text-muted)]">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
                 <DataSourceBadge mode={connectionStatus === 'connected' ? 'live' : 'replay'} />
-                <span>Try a verified trace:</span>
+                <span>Verified trace:</span>
                 {['What is the capital of France?', 'List three planets.'].map((q) => (
                   <button
                     key={q}
                     type="button"
                     onClick={() => void runPrompt(q)}
-                    className="rounded-full border border-[var(--border)] bg-[var(--surface)]/80 px-2.5 py-0.5 text-[11.5px] text-[var(--text-secondary)] hover:border-[var(--border-accent)] hover:text-[var(--text-primary)] cursor-pointer"
+                    className="rounded-full border border-[var(--border-strong)] bg-[var(--code-bg)]/85 px-2.5 py-0.5 text-[11px] font-mono text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
                   >
                     {q}
                   </button>
                 ))}
               </div>
+
+              {/* Compact Core on small screens when side stage is hidden */}
+              <div className="flex lg:hidden justify-center pt-2">
+                <LivingCoreEntity
+                  size={230}
+                  activity={backdropActivity}
+                  theme={resolvedTheme}
+                  reducedMotion={settings.reducedMotion}
+                  speedMultiplier={speedMultiplier}
+                  label="The Living Core Entity"
+                  sublabel="Drag to orbit · Click to pulse"
+                />
+              </div>
             </div>
           ) : (
-            /* Active Conversation Thread */
-            <div className="space-y-6 pb-8">
+            /* Active Conversation Thread: Temporal Helix Cards */
+            <div className="space-y-5 pb-6">
+              <div className="flex items-center justify-between gap-2 pb-1">
+                <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-[var(--accent)]">
+                  The Temporal Conversational Helix
+                </p>
+                <span className="font-mono text-[10px] text-[var(--text-muted)] tabular-nums">
+                  {messages.length} entries · {backdropActivity.toUpperCase()}
+                </span>
+              </div>
+
               {messages.map((msg, idx) => {
                 if (msg.role === 'user') {
                   const isEditing = editingMsgId === msg.id;
@@ -564,12 +604,12 @@ export function ChatPage() {
                   return (
                     <div key={msg.id} className="group flex flex-col items-end animate-infera-enter">
                       {isEditing ? (
-                        <div className="w-full max-w-[85%] rounded-[14px] border border-[var(--border-accent)] bg-[var(--surface-elevated-glass)] p-3 space-y-2">
+                        <div className="w-full max-w-[88%] infera-hud-amber p-3.5 space-y-2">
                           <textarea
                             value={editText}
                             onChange={(e) => setEditText(e.target.value)}
                             rows={3}
-                            className="w-full rounded-[8px] border border-[var(--border)] bg-[var(--surface)] p-2 text-sm text-[var(--text-primary)]"
+                            className="w-full rounded-[8px] border border-[var(--border-amber)] bg-[var(--code-bg)] p-2 text-sm text-[var(--text-primary)]"
                           />
                           {editQuery && <p className="break-words text-xs text-[var(--text-secondary)]">Follow-up query · {editQuery}</p>}
                           <div className="flex justify-end gap-2">
@@ -588,7 +628,18 @@ export function ChatPage() {
                         </div>
                       ) : (
                         <>
-                          <div className="max-w-[82%] sm:max-w-[75%] rounded-[16px] rounded-tr-[4px] border border-[var(--border-strong)]/70 bg-[var(--surface-elevated-glass)] backdrop-blur-md px-4 py-3 text-[15px] leading-relaxed text-[var(--text-primary)] shadow-[var(--shadow-panel)]">
+                          <div className="infera-hud-amber max-w-[88%] sm:max-w-[78%] px-4 py-3 text-[14.5px] leading-relaxed text-[var(--text-primary)]">
+                            <div className="mb-1.5 flex items-center gap-2">
+                              <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[var(--accent-amber-soft)] border border-[var(--border-amber)] text-[var(--accent-amber)]">
+                                <User className="h-3 w-3" />
+                              </span>
+                              <span className="font-display text-[11.5px] font-semibold uppercase tracking-[0.12em] text-[var(--accent-amber)]">
+                                User Query
+                              </span>
+                              <span className="ml-auto font-mono text-[9.5px] text-[var(--text-muted)] tabular-nums">
+                                ~{estimateTokens(msg.content)} tok
+                              </span>
+                            </div>
                             <p className="whitespace-pre-wrap">{msg.content}</p>
                           </div>
                           <div className="mt-1 flex items-center gap-1.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
@@ -623,40 +674,19 @@ export function ChatPage() {
                   );
                 }
 
-                // Assistant message
+                // Assistant Response Pavilion
                 const isStreaming = msg.status === 'sending' || msg.status === 'prefill' || msg.status === 'generating' || msg.status === 'queued';
                 const statsIdx = msg.stats ? assistantStatsList.indexOf(msg.stats) : -1;
                 const prevStats = statsIdx > 0 ? assistantStatsList[statsIdx - 1] : undefined;
 
                 return (
                   <div key={msg.id} className="group flex items-start gap-3 animate-infera-enter">
-                    <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border border-[var(--border-accent)] bg-[var(--surface-glass)] backdrop-blur-md">
-                      <InferaLogo size={20} glow={isStreaming} />
+                    <div className="mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--border-accent)] bg-[var(--code-bg)] shadow-[var(--glow-indigo)]">
+                      <InferaLogo size={24} glow={isStreaming} />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="mb-1.5 flex flex-wrap items-center gap-2">
-                        <span className="text-[13px] font-semibold text-[var(--text-primary)]">Infera</span>
-                        <span className="font-mono text-[11px] text-[var(--text-muted)]">Qwen2-0.5B-Instruct</span>
-                        {msg.autoSearchReason && (
-                          <span className="text-[11px] text-[var(--text-secondary)]" title={msg.autoSearchReason}>
-                            Auto · {msg.searchMode === 'web' ? 'Web search' : 'No search'}
-                          </span>
-                        )}
-                        {msg.status === 'sending' && <Badge tone="info">{msg.searchMode && !msg.sources ? (msg.searchMode === 'web' ? 'Searching and reading pages…' : 'Searching Wikipedia…') : 'Sending request…'}</Badge>}
-                        {msg.status === 'queued' && <Badge tone="warning">Waiting in queue…</Badge>}
-                        {msg.status === 'prefill' && <Badge tone="accent">Processing prompt…</Badge>}
-                        {msg.status === 'generating' && <Badge tone="teal" dot pulse>Generating</Badge>}
-                        {msg.status === 'stopped' && <Badge tone="warning">Stopped by user</Badge>}
-                        {msg.status === 'length' && <Badge tone="warning">Max token limit reached</Badge>}
-                        {settings.showTimestamps && (
-                          <span className="ml-auto font-mono text-[10.5px] text-[var(--text-muted)]">
-                            {formatTimeShort(msg.createdAt)}
-                          </span>
-                        )}
-                      </div>
-
                       {msg.status === 'error' ? (
-                        <div className="rounded-[12px] border border-[rgba(248,113,113,0.35)] bg-[var(--error-soft)] p-3.5 text-sm space-y-2">
+                        <div className="rounded-[14px] border border-[rgba(251,113,133,0.42)] bg-[var(--error-soft)] p-3.5 text-sm space-y-2 backdrop-blur-md">
                           <div className="flex items-center gap-2 font-medium text-[var(--error)]">
                             <AlertTriangle className="h-4 w-4 shrink-0" />
                             <span>{msg.errorMessage ?? 'Generation failed'}</span>
@@ -682,7 +712,30 @@ export function ChatPage() {
                           </Button>
                         </div>
                       ) : (
-                        <div className="rounded-[14px] border border-[var(--border)] bg-[var(--surface-glass)] backdrop-blur-md px-4 py-3.5 shadow-[var(--shadow-panel)]">
+                        <div className="infera-hud-violet px-4 py-3.5">
+                          <div className="mb-2 flex flex-wrap items-center gap-2 border-b border-[var(--border)]/70 pb-2">
+                            <span className="font-display text-[12.5px] font-semibold uppercase tracking-[0.12em] text-[var(--accent-hover)]">
+                              Infera Response Pavilion
+                            </span>
+                            <span className="font-mono text-[10.5px] text-[var(--text-muted)]">Qwen2-0.5B-Instruct</span>
+                            {msg.autoSearchReason && (
+                              <span className="text-[10.5px] text-[var(--text-secondary)]" title={msg.autoSearchReason}>
+                                Auto · {msg.searchMode === 'web' ? 'Web search' : 'No search'}
+                              </span>
+                            )}
+                            {msg.status === 'sending' && <Badge tone="info">{msg.searchMode && !msg.sources ? (msg.searchMode === 'web' ? 'Searching pages…' : 'Searching Wikipedia…') : 'Sending…'}</Badge>}
+                            {msg.status === 'queued' && <Badge tone="warning">Queued…</Badge>}
+                            {msg.status === 'prefill' && <Badge tone="accent">Prefill KV…</Badge>}
+                            {msg.status === 'generating' && <Badge tone="teal" dot pulse>Streaming</Badge>}
+                            {msg.status === 'stopped' && <Badge tone="warning">Stopped</Badge>}
+                            {msg.status === 'length' && <Badge tone="warning">Max length</Badge>}
+                            {settings.showTimestamps && (
+                              <span className="ml-auto font-mono text-[10px] text-[var(--text-muted)]">
+                                {formatTimeShort(msg.createdAt)}
+                              </span>
+                            )}
+                          </div>
+
                           {msg.content ? (
                             <div className="relative">
                               {msg.sources?.length ? (
@@ -702,55 +755,55 @@ export function ChatPage() {
                               <span>{msg.status === 'stopped' ? 'Stopped' : msg.searchMode && !msg.sources ? 'Finding relevant passages…' : msg.status === 'prefill' ? 'Prefilling prompt KV cache…' : 'Waiting for first token…'}</span>
                             </div>
                           )}
+
+                          {/* Response Stats */}
+                          {settings.showResponseStats && msg.stats && (
+                            <ResponseStatsBar
+                              stats={msg.stats}
+                              tokens={msg.tokens}
+                              prevStats={prevStats}
+                              onInspectTokens={() => {
+                                if (msg.tokens?.length) {
+                                  setInspectedTokens({
+                                    label: messages[idx - 1]?.content ?? 'Generated output',
+                                    source: msg.stats?.source === 'live-browser' ? 'live' : 'replay',
+                                    tokens: msg.tokens,
+                                  });
+                                  setActiveSection('tokens');
+                                }
+                              }}
+                            />
+                          )}
+
+                          {msg.contextualQuery && (
+                            <p className="mt-2 break-words text-xs text-[var(--text-secondary)]">Follow-up query · {msg.contextualQuery}</p>
+                          )}
+                          {msg.sources?.length ? (
+                            <details className="mt-2 text-xs text-[var(--text-secondary)]">
+                              <summary className="cursor-pointer">
+                                {msg.searchMode !== 'web' ? 'Wikipedia sources'
+                                  : msg.sources.some(s => s.evidence === 'page') ? 'Webpage passages' : 'Search snippets only'}
+                                {' '}({msg.sources.length}) · Check the answer
+                              </summary>
+                              {msg.sources.map((source, i) => {
+                                const link = sourceLink(source, msg.searchMode ?? 'wikipedia');
+                                return link && (
+                                  <div className="mt-2 space-y-1 break-words" key={source.id}>
+                                    <a className="underline text-[var(--accent)]" href={link.href} target="_blank" rel="noopener noreferrer">
+                                      [{i + 1}] {source.title} · {link.hostname}
+                                    </a>
+                                    <p className="whitespace-pre-line">{source.excerpt}</p>
+                                  </div>
+                                );
+                              })}
+                            </details>
+                          ) : null}
                         </div>
                       )}
 
-                      {/* Response Stats */}
-                      {settings.showResponseStats && msg.stats && (
-                        <ResponseStatsBar
-                          stats={msg.stats}
-                          tokens={msg.tokens}
-                          prevStats={prevStats}
-                          onInspectTokens={() => {
-                            if (msg.tokens?.length) {
-                              setInspectedTokens({
-                                label: messages[idx - 1]?.content ?? 'Generated output',
-                                source: msg.stats?.source === 'live-browser' ? 'live' : 'replay',
-                                tokens: msg.tokens,
-                              });
-                              setActiveSection('tokens');
-                            }
-                          }}
-                        />
-                      )}
-
-                      {msg.contextualQuery && (
-                        <p className="mt-2 break-words text-xs text-[var(--text-secondary)]">Follow-up query · {msg.contextualQuery}</p>
-                      )}
-                      {msg.sources?.length ? (
-                        <details className="mt-2 text-xs text-[var(--text-secondary)]">
-                          <summary className="cursor-pointer">
-                            {msg.searchMode !== 'web' ? 'Wikipedia sources'
-                              : msg.sources.some(s => s.evidence === 'page') ? 'Webpage passages' : 'Search snippets only'}
-                            {' '}({msg.sources.length}) · Check the answer
-                          </summary>
-                          {msg.sources.map((source, i) => {
-                            const link = sourceLink(source, msg.searchMode ?? 'wikipedia');
-                            return link && (
-                            <div className="mt-2 space-y-1 break-words" key={source.id}>
-                              <a className="underline" href={link.href} target="_blank" rel="noopener noreferrer">
-                                [{i + 1}] {source.title} · {link.hostname}
-                              </a>
-                              <p className="whitespace-pre-line">{source.excerpt}</p>
-                            </div>
-                            );
-                          })}
-                        </details>
-                      ) : null}
-
                       {/* Action toolbar */}
                       {!isStreaming && msg.status !== 'error' && (
-                        <div className="mt-2 flex flex-wrap items-center gap-1">
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1">
                           <Button
                             variant="ghost"
                             size="xs"
@@ -826,7 +879,38 @@ export function ChatPage() {
               })}
             </div>
           )}
+          </div>
         </div>
+
+        {/* Always-present monumental Living Core Entity hovering over light pedestal on 2xl+ (or lg+ when idle) */}
+        {showCore && (
+          <div
+            className={cn(
+              'shrink-0 flex-col items-center justify-center pr-2 pointer-events-auto relative z-10',
+              messages.length === 0 ? 'hidden lg:flex w-[260px] 2xl:w-[330px]' : 'hidden 2xl:flex w-[290px]'
+            )}
+          >
+            <LivingCoreEntity
+              size={messages.length === 0 ? 245 : 255}
+              activity={backdropActivity}
+              theme={resolvedTheme}
+              reducedMotion={settings.reducedMotion}
+              speedMultiplier={speedMultiplier}
+              label="The Living Core Entity"
+              sublabel={
+                connectionStatus === 'connected'
+                  ? `QWEN2-0.5B // ${serverMetrics?.device?.toUpperCase() ?? 'ACTIVE'}`
+                  : 'QWEN2-0.5B // DRAG TO ORBIT'
+              }
+            />
+            <div className="mt-1 flex items-center gap-1.5 font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--text-muted)]">
+              <span className={cn('h-1.5 w-1.5 rounded-full', backdropActivity === 'decoding' ? 'bg-[var(--accent)] animate-infera-live-dot' : backdropActivity === 'prefill' ? 'bg-[var(--accent-violet)] animate-infera-live-dot' : 'bg-[var(--success)]')} />
+              <span>{backdropActivity === 'idle' ? 'Core Standby' : backdropActivity}</span>
+              <span>·</span>
+              <span>{speedMultiplier.toFixed(1)}×</span>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Scroll to bottom floating pill */}
@@ -835,21 +919,21 @@ export function ChatPage() {
           type="button"
           onClick={scrollToBottom}
           aria-label="Scroll to latest message"
-          className="absolute bottom-[132px] left-1/2 -translate-x-1/2 z-20 inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--surface-elevated-glass)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] backdrop-blur-xl shadow-[var(--shadow-popover)] cursor-pointer hover:border-[var(--border-accent)]"
+          className="absolute bottom-[188px] left-1/2 -translate-x-1/2 z-20 inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--surface-elevated-glass)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] backdrop-blur-xl shadow-[var(--shadow-popover)] cursor-pointer hover:shadow-[var(--glow-cyan)]"
         >
-          <ArrowDown className="h-3.5 w-3.5" /> Latest
+          <ArrowDown className="h-3.5 w-3.5 text-[var(--accent)]" /> Latest
         </button>
       )}
 
-      {/* Floating Message Composer */}
-      <div className="relative z-10 shrink-0 px-3 sm:px-6 pb-3 pt-1">
-        <div className={cn('mx-auto w-full space-y-2', maxWidthClass)}>
+      {/* Curved Orbital Synapse Control Dock */}
+      <div className="relative z-10 shrink-0 px-2 sm:px-4 pt-1">
+        <div className="mx-auto max-w-[1180px] space-y-1.5">
           {(overCharLimit || nearCharLimit || nearTokenLimit) && (
             <div
               className={cn(
-                'flex items-center gap-2 rounded-[10px] border px-3 py-1.5 text-xs',
+                'mx-auto max-w-[820px] flex items-center gap-2 rounded-[10px] border px-3 py-1 text-xs',
                 overCharLimit
-                  ? 'border-[rgba(248,113,113,0.4)] bg-[var(--error-soft)] text-[var(--error)]'
+                  ? 'border-[rgba(251,113,133,0.4)] bg-[var(--error-soft)] text-[var(--error)]'
                   : 'border-[rgba(251,191,36,0.4)] bg-[var(--warning-soft)] text-[var(--warning)]'
               )}
             >
@@ -862,111 +946,261 @@ export function ChatPage() {
             </div>
           )}
 
-          <div className="rounded-[20px] border border-[var(--border-strong)] bg-[var(--composer-bg)] backdrop-blur-xl shadow-[var(--shadow-panel)] transition-colors focus-within:border-[var(--accent)] focus-within:shadow-[var(--glow-indigo)]">
-            <textarea
-              ref={textareaRef}
-              rows={1}
-              value={input}
-              onChange={(e) => {
-                setInput(e.target.value);
-                if (activeConversationId) setConversationDraft(activeConversationId, e.target.value);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  e.preventDefault();
-                  void runPrompt(input);
-                }
-              }}
-              placeholder="Message Infera… (Enter to send, Shift+Enter for newline)"
-              aria-label="Message prompt"
-              className="block w-full resize-none bg-transparent px-4 pt-3.5 pb-2 text-[14.5px] leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:shadow-none"
-            />
-            <div className="flex flex-wrap items-center justify-between gap-2 px-3 pb-2.5">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {searchAvailable && (
-                  <select aria-label="Search source" disabled={!!streamingMsgId} value={preference}
-                    onChange={e => updateSettings({ searchPreference: e.target.value as SearchPreference })}
-                    className="cursor-pointer rounded-full border border-[var(--border)] bg-[var(--surface-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-primary)]">
-                    <option value="auto">Auto</option>
-                    <option value="off">Search off</option>
-                    <option value="web">Web search</option>
-                    <option value="wikipedia">Wikipedia</option>
-                  </select>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setConfigDrawerOpen(true)}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:border-[var(--border-accent)] hover:text-[var(--text-primary)] cursor-pointer"
-                >
-                  <SlidersHorizontal className="h-3 w-3 text-[var(--accent)]" />
-                  <span className="capitalize">{params.preset}</span>
-                  <span className="font-mono text-[var(--text-muted)]">· {params.max_new_tokens}t</span>
-                </button>
-                <span className="hidden sm:inline font-mono text-[10.5px] tabular-nums text-[var(--text-muted)]">
-                  <span title="Estimated text tokens before formatting and history trimming">
-                    ~{formatNumber(contextEstimate)}/{inputLabel} tok
-                  </span>
-                </span>
-                {input && !streamingMsgId && (
-                  <button
-                    type="button"
-                    aria-label="Clear input"
-                    onClick={() => {
-                      setInput('');
-                      if (activeConversationId) setConversationDraft(activeConversationId, '');
-                    }}
-                    className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                )}
+          <div className="infera-synapse-dock rounded-t-[26px] px-3 sm:px-5 pt-2.5 pb-2">
+            {/* Subtle dock header line */}
+            <div className="mb-1.5 hidden sm:flex items-center justify-center gap-2 font-mono text-[9.5px] uppercase tracking-[0.22em] text-[var(--accent)]">
+              <span className="h-px w-10 bg-gradient-to-r from-transparent to-[var(--accent)]" />
+              <span>Neural Synapse Control Dock</span>
+              <span className="h-px w-10 bg-gradient-to-l from-transparent to-[var(--accent)]" />
+            </div>
+
+            <div className="flex items-center gap-3">
+              {/* Left Angled Rotary Dials (Temp + Top-P + Live Backdrop Glow) */}
+              <div className="hidden lg:flex items-center gap-2.5 shrink-0 pr-2.5 border-r border-[var(--border)]/70">
+                <RotaryDial
+                  label="Temp"
+                  value={params.temperature}
+                  min={0}
+                  max={2}
+                  step={0.1}
+                  displayValue={params.temperature.toFixed(1)}
+                  tone="cyan"
+                  size={48}
+                  onChange={(v) => setParams((p) => ({ ...p, temperature: Number(v.toFixed(1)), preset: 'custom' }))}
+                  onReset={() => setParams((p) => ({ ...p, temperature: 0, preset: 'custom' }))}
+                />
+                <RotaryDial
+                  label="Top-P"
+                  value={params.top_p}
+                  min={0.01}
+                  max={1}
+                  step={0.01}
+                  disabled={params.temperature === 0}
+                  disabledText="greedy"
+                  displayValue={params.top_p.toFixed(2)}
+                  tone="violet"
+                  size={48}
+                  onChange={(v) => setParams((p) => ({ ...p, top_p: Number(v.toFixed(2)), preset: 'custom' }))}
+                  onReset={() => setParams((p) => ({ ...p, top_p: 1, preset: 'custom' }))}
+                />
+                <RotaryDial
+                  label="Glow"
+                  value={settings.backdropIntensity}
+                  min={0}
+                  max={100}
+                  step={5}
+                  displayValue={`${settings.backdropIntensity}%`}
+                  tone="amber"
+                  size={48}
+                  onChange={(v) => updateSettings({ backdropIntensity: Math.round(v), backdropEnabled: true })}
+                  onReset={() => updateSettings({ backdropIntensity: 88, backdropEnabled: true })}
+                />
               </div>
 
-              {streamingMsgId ? (
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  onClick={stopGeneration}
-                  leftIcon={<Square className="h-3.5 w-3.5 fill-current" />}
-                >
-                  Stop (Esc)
-                </Button>
-              ) : (
-                <Button
-                  variant="primary"
-                  size="sm"
-                  disabled={!input.trim() || overCharLimit}
-                  onClick={() => void runPrompt(input)}
-                  rightIcon={<ArrowUp className="h-3.5 w-3.5" />}
-                >
-                  Send
-                </Button>
-              )}
-            </div>
-          </div>
+              {/* Center Prompt Matrix + Inline Transmit + Sleek Waveform */}
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <div className="flex items-end gap-2 rounded-[14px] border border-[var(--border-strong)]/80 bg-[var(--code-bg)]/90 px-2.5 py-1.5 focus-within:border-[var(--accent)] focus-within:shadow-[var(--glow-cyan)] transition-all">
+                  <textarea
+                    ref={textareaRef}
+                    rows={1}
+                    value={input}
+                    onChange={(e) => {
+                      setInput(e.target.value);
+                      if (activeConversationId) setConversationDraft(activeConversationId, e.target.value);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault();
+                        void runPrompt(input);
+                      }
+                    }}
+                    placeholder="Enter command or message Infera…"
+                    aria-label="Message prompt"
+                    className="block min-w-0 flex-1 resize-none bg-transparent py-1 text-[13px] leading-snug text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:shadow-none"
+                  />
+                  {streamingMsgId ? (
+                    <Button
+                      variant="destructive"
+                      size="xs"
+                      className="shrink-0"
+                      onClick={stopGeneration}
+                      leftIcon={<Square className="h-3 w-3 fill-current" />}
+                    >
+                      Stop
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="primary"
+                      size="xs"
+                      className="shrink-0"
+                      disabled={!input.trim() || overCharLimit}
+                      onClick={() => void runPrompt(input)}
+                      rightIcon={<ArrowUp className="h-3 w-3" />}
+                    >
+                      Send
+                    </Button>
+                  )}
+                </div>
 
-          <p className="text-center text-[10.5px] text-[var(--text-muted)]">
-            {preference === 'auto' && (
-              <span role="status" className="block text-[11.5px] text-[var(--text-secondary)]">
-                {input.trim() ? `${preview.mode ? 'Will search the web' : 'No web search'} · ${preview.reason}`
-                  : 'Auto may search with topic words from recent questions in this chat.'}
-              </span>
-            )}
-            {preview.contextualQuery && (
-              <span role="status" className="block break-words text-xs text-[var(--text-primary)]">
-                Follow-up query · {preview.contextualQuery}
-              </span>
-            )}
-            {preview.mode === 'web' && 'The search query (500 characters max) goes to Hydrafetch to search and read up to two pages. Free limits apply. '}
-            {preview.mode === 'wikipedia' && 'Search keywords go to English Wikipedia. '}
-            {!publicOrigin && (preference === 'off' ? 'Search off · No external lookup. ' : 'Local inference · Select Search off to keep questions out of online search. ')}
-            {spaceMode ? 'Free ZeroGPU · Prompts and recent turns go to Hugging Face. Avoid sensitive information. Queues and daily limits apply. ' : publicOrigin && 'Public demo · Prompts and recent turns go to a shared server. Avoid sensitive information. '}
-            {connectionStatus === 'connected'
-              ? contextEstimate >= INPUT_TOKENS && historyEstimate > 0
-                ? 'Older exchanges may fall outside the context window. They stay visible in this chat.'
-                : `Your prompt and recent chat history share ${inputLabel} input tokens. Older exchanges drop out as needed.`
-              : spaceMode ? 'Waiting for the Space.' : 'Offline replay uses recorded responses and cannot recall earlier messages.'}
-          </p>
+                {/* Single-row controls + waveform */}
+                <div className="flex items-center justify-between gap-2 overflow-hidden">
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {searchAvailable && (
+                      <select
+                        aria-label="Search source"
+                        disabled={!!streamingMsgId}
+                        value={preference}
+                        onChange={(e) => updateSettings({ searchPreference: e.target.value as SearchPreference })}
+                        className="cursor-pointer rounded-full border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-2 py-0.5 text-[10px] font-mono text-[var(--text-primary)]"
+                      >
+                        <option value="auto">Auto</option>
+                        <option value="off">Search off</option>
+                        <option value="web">Web search</option>
+                        <option value="wikipedia">Wikipedia</option>
+                      </select>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setConfigDrawerOpen(true)}
+                      className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-elevated)] px-2 py-0.5 text-[10px] font-mono text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--accent)] cursor-pointer whitespace-nowrap"
+                    >
+                      <SlidersHorizontal className="h-2.5 w-2.5 text-[var(--accent)]" />
+                      <span className="capitalize">{params.preset}</span>
+                      <span className="text-[var(--text-muted)]">· {params.max_new_tokens}t</span>
+                    </button>
+                    <span
+                      title="Estimated text tokens before formatting and history trimming"
+                      className="hidden sm:inline font-mono text-[9.5px] tabular-nums text-[var(--text-muted)] whitespace-nowrap"
+                    >
+                      ~{formatNumber(contextEstimate)}/{inputLabel}
+                    </span>
+                    {input && !streamingMsgId && (
+                      <button
+                        type="button"
+                        aria-label="Clear input"
+                        onClick={() => {
+                          setInput('');
+                          if (activeConversationId) setConversationDraft(activeConversationId, '');
+                        }}
+                        className="rounded p-0.5 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Waveform fits neatly in remaining space */}
+                  <div className="hidden md:flex min-w-0 flex-1 justify-end overflow-hidden">
+                    <SynapseWaveform
+                      activity={backdropActivity}
+                      speedMultiplier={speedMultiplier}
+                      reducedMotion={settings.reducedMotion}
+                      className="h-[22px] max-w-[260px]"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Right Angled Rotary Dials (Max Tokens + Core Speed + Seed Orb) */}
+              <div className="hidden lg:flex items-center gap-2.5 shrink-0 pl-2.5 border-l border-[var(--border)]/70">
+                <RotaryDial
+                  label="Tokens"
+                  value={params.max_new_tokens}
+                  min={1}
+                  max={MAX_OUTPUT_TOKENS}
+                  step={16}
+                  displayValue={String(params.max_new_tokens)}
+                  tone="cyan"
+                  size={48}
+                  onChange={(v) => setParams((p) => ({ ...p, max_new_tokens: Math.max(1, Math.min(MAX_OUTPUT_TOKENS, Math.round(v))) }))}
+                  onReset={() => setParams((p) => ({ ...p, max_new_tokens: DEFAULT_OUTPUT_TOKENS }))}
+                />
+                <RotaryDial
+                  label="Speed"
+                  value={speedMultiplier}
+                  min={0.2}
+                  max={3}
+                  step={0.1}
+                  displayValue={`${speedMultiplier.toFixed(1)}×`}
+                  tone="violet"
+                  size={48}
+                  onChange={(v) => onChangeSpeed?.(Number(v.toFixed(1)))}
+                  onReset={() => onChangeSpeed?.(1)}
+                />
+                <div className="flex flex-col items-center gap-0.5 select-none">
+                  <span className="font-mono text-[8.5px] font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">
+                    Seed
+                  </span>
+                  <button
+                    type="button"
+                    title="Click to randomize seed · Double-click to clear"
+                    onClick={() => setParams((p) => ({ ...p, seed: Math.floor(Math.random() * 10000) }))}
+                    onDoubleClick={() => setParams((p) => ({ ...p, seed: null }))}
+                    className="flex h-[48px] w-[48px] flex-col items-center justify-center rounded-full border border-[var(--border-amber)] bg-[var(--code-bg)] text-[var(--accent-amber)] hover:shadow-[var(--glow-amber)] transition-shadow cursor-pointer"
+                  >
+                    <Dice5 className="h-3.5 w-3.5 mb-0.5" />
+                    <span className="font-mono text-[9px] font-semibold tabular-nums leading-none">
+                      {params.seed === null ? 'RAND' : String(params.seed).slice(0, 5)}
+                    </span>
+                  </button>
+                  <span className="font-mono text-[9px] text-[var(--text-muted)] leading-none">
+                    {params.seed === null ? 'auto' : 'locked'}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Quick Workspace Jump Pills echoing the glowing bottom dock bar */}
+            <div className="mt-1.5 hidden sm:flex flex-wrap items-center justify-center gap-1.5">
+              {(
+                [
+                  ['playground', 'Playground'],
+                  ['engine', 'Engine Sim'],
+                  ['dashboard', 'Telemetry'],
+                  ['benchmarks', 'Benchmarks'],
+                  ['tokens', 'Token Matrix'],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setActiveSection(id)}
+                  className="rounded-full border border-[var(--border)] bg-[var(--code-bg)]/75 px-2.5 py-0.5 font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)] hover:shadow-[var(--glow-cyan)] cursor-pointer transition-all"
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {/* Preserved exact status / privacy / routing guidance */}
+            <p className="mt-1.5 text-center text-[10px] text-[var(--text-muted)] leading-tight">
+              {preference === 'auto' && (
+                <span role="status" className="block text-[10.5px] text-[var(--text-secondary)]">
+                  {input.trim()
+                    ? `${preview.mode ? 'Will search the web' : 'No web search'} · ${preview.reason}`
+                    : 'Auto may search with topic words from recent questions in this chat.'}
+                </span>
+              )}
+              {preview.contextualQuery && (
+                <span role="status" className="block break-words text-[10.5px] text-[var(--accent-hover)]">
+                  Follow-up query · {preview.contextualQuery}
+                </span>
+              )}
+              {preview.mode === 'web' && 'The search query (500 characters max) goes to Hydrafetch to search and read up to two pages. Free limits apply. '}
+              {preview.mode === 'wikipedia' && 'Search keywords go to English Wikipedia. '}
+              {!publicOrigin && (preference === 'off' ? 'Search off · No external lookup. ' : 'Local inference · Select Search off to keep questions out of online search. ')}
+              {spaceMode
+                ? 'Free ZeroGPU · Prompts and recent turns go to Hugging Face. Avoid sensitive information. Queues and daily limits apply. '
+                : publicOrigin && 'Public demo · Prompts and recent turns go to a shared server. Avoid sensitive information. '}
+              {connectionStatus === 'connected'
+                ? contextEstimate >= INPUT_TOKENS && historyEstimate > 0
+                  ? 'Older exchanges may fall outside the context window. They stay visible in this chat.'
+                  : `Your prompt and recent chat history share ${inputLabel} input tokens. Older exchanges drop out as needed.`
+                : spaceMode
+                ? 'Waiting for the Space.'
+                : 'Offline replay uses recorded responses and cannot recall earlier messages.'}
+            </p>
+          </div>
         </div>
       </div>
     </div>
