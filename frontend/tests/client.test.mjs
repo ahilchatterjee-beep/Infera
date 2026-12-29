@@ -342,3 +342,30 @@ test('web search reports free limits and provider failures without fallback', as
   assert.deepEqual((await webLookup()).body.sources, []);
   assert.equal(request.mock.callCount(), 3);
 });
+
+const webSource = { id: 1, title: 'Solar eclipses', excerpt: 'NASA publishes eclipse maps.', url: 'https://eclipse.gsfc.nasa.gov/solar.html' };
+test('web evidence stays separate from source URLs and citations are scoped to this turn', async t => {
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    assert.equal(url, '/api/retrieve');
+    assert.deepEqual(JSON.parse(init.body), { mode: 'web', question: 'Solar eclipse' });
+    return Response.json({ sources: [webSource] });
+  });
+  const sources = await rag.retrieve('Solar eclipse', new AbortController().signal, 'web');
+  const prompt = rag.groundedPrompt('Solar eclipse', sources);
+  assert.match(prompt, /NASA publishes/);
+  assert.ok(!prompt.includes(webSource.url));
+  const parts = rag.citationParts('Maps [1]. Unknown [0] [2] [99]. https://example.com', sources, 'web');
+  assert.deepEqual(parts.filter(p => p.link).map(p => p.link.href), [webSource.url]);
+  assert.equal(parts.filter(p => p.text === '[unknown source]').length, 3);
+  assert.equal(rag.sourceLink(passage, 'wikipedia').href, 'https://en.wikipedia.org/?curid=9232');
+  assert.ok(!rag.citationParts('No citation', sources, 'web').some(part => part.link));
+});
+
+test('browser rejects unsafe source links and surfaces the free quota', async t => {
+  for (const url of ['javascript:alert(0)', 'http://example.com', 'https://a@b.example', 'https://localhost/', 'https://127.0.0.1']) {
+    assert.equal(rag.sourceLink({ ...webSource, url }, 'web'), null);
+  }
+  const request = t.mock.method(globalThis, 'fetch', async () => new Response('', { status: 429 }));
+  await assert.rejects(rag.retrieve('NASA', new AbortController().signal, 'web'), /Free web search limit/);
+  assert.equal(request.mock.callCount(), 1);
+});
