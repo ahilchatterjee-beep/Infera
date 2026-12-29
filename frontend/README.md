@@ -60,8 +60,8 @@ go to Wikipedia. The function keeps no index and uses no API key.
 
 Hosted Chat defaults to **Auto**. English rules in the hosted browser app
 preview whether the draft needs web search. The decision uses no GPU, network
-request or chat history. Sending a question about changing facts, recent
-events or requested sources can send that question to Hydrafetch. Ordinary
+request or paid API. Sending a question about changing facts, recent
+events or requested sources can send a search query to Hydrafetch. Ordinary
 chat and writing tasks generally go straight to Qwen2. The rules can miss
 intent or private content. Avoid sensitive inputs. **Search off** disables
 retrieval, while **Web search** and **Wikipedia** force the selected source.
@@ -71,9 +71,16 @@ The selection is saved with other settings when local history is enabled.
 Edits, Retry and Regenerate use the current selection and submitted question.
 Each Auto reply records its decision. A failed search shows an error so you
 can retry or change modes. Local FastAPI and replay builds do not use Auto.
-Name the subject in each question (500 characters maximum). Search receives
-no previous turns. Web mode posts `{"mode":"web","question":"NASA solar eclipse","readPages":true}`
-to the same function, which sends the current question to
+For a follow-up, the app can reuse short topic terms from up to four recent
+completed exchanges in this chat. For example, after “Tell me about Microsoft”,
+“Who founded it?” can search for “Who founded Microsoft?”. The preview
+shows the rewritten query before sending. Search receives only that query
+(500 characters maximum). Assistant text and entire conversations are
+excluded from query construction. Failed, replayed and Search off turns block
+topic carryover. If the topic is ambiguous, name it explicitly.
+
+Web mode posts `{"mode":"web","question":"NASA solar eclipse","readPages":true}`
+to the same function, which sends the search query to
 [Hydrafetch keyless search](https://hydrafetch.com/docs/keyless/).
 The free endpoint has per-address and shared limits. Cloud users can share
 an allowance. There is no paid fallback or automatic retry.

@@ -1,5 +1,11 @@
 # Mini LLM inference server
 
+## Layer 53 — Contextual searches in Chat
+
+[#122](https://github.com/ahilchatterjee-beep/Infera/issues/122) on
+feature/53-contextual-chat previews follow-up queries, limits edited turns
+to their earlier context and keeps the original question in model history.
+
 ## Layer 52 — Follow-up search routing
 
 [#121](https://github.com/ahilchatterjee-beep/Infera/issues/121) on
