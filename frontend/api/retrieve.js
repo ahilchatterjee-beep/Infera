@@ -1,7 +1,8 @@
 const stop = new Set('a an the what where when who which why how is are was were do does did can you tell me about please explain give of in on and for to tall old'.split(' '));
 
 function keywords(question) {
-  const words = question.match(/[\p{L}\p{N}]+/gu) ?? [];
+  const topic = question.replace(/\s+(built|founded|born|discovered|invented|located|created)[?.!\s]*$/i, '');
+  const words = topic.match(/[\p{L}\p{N}]+/gu) ?? [];
   return words.filter(word => !stop.has(word.toLowerCase())).slice(0, 12).join(' ');
 }
 

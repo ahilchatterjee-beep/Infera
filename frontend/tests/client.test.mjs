@@ -257,7 +257,8 @@ test('retrieval validates requests, sends only keywords and bounds ranked extrac
   assert.equal((await lookup('text', { headers: {} })).code, 415);
   for (const invalid of [null, {}, '???', 'x'.repeat(501)]) assert.equal((await lookup(invalid)).code, 400);
   const { body } = await lookup('How tall is the Eiffel Tower?');
-  assert.equal(request.mock.callCount(), 1);
+  assert.equal((await lookup('When was the Eiffel Tower built?')).code, 200);
+  assert.equal(request.mock.callCount(), 2);
   assert.deepEqual(body.sources.map(s => s.id), [11, 22]);
   assert.equal(body.sources[0].excerpt, 'Paris');
   assert.equal(body.sources[1].excerpt.length, 850);
