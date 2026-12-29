@@ -10,6 +10,7 @@ const vite = await createServer({
 after(() => vite.close());
 const client = await vite.ssrLoadModule('/src/api/inferaClient.ts');
 const rag = await vite.ssrLoadModule('/src/api/retrieval.ts');
+const { decideSearch } = await vite.ssrLoadModule('/src/api/searchDecision.ts');
 const limits = await vite.ssrLoadModule('/src/api/contextLimits.ts');
 const params = { temperature: 0, top_p: 1, max_new_tokens: 12, seed: null };
 
@@ -310,4 +311,203 @@ test('live Qwen2 uses the preview evidence and cites the source', { skip: !proce
   console.log(answer);
   assert.match(answer, /1889/);
   assert.match(answer, /\[1\]/);
+});
+
+const webLookup = () => lookup('', { body: { mode: 'web', question: 'NASA & eclipses?', history: ['private'] } });
+test('web search sends one query and returns bounded distinct HTTPS snippets', async t => {
+  const request = t.mock.method(globalThis, 'fetch', async (url, options) => {
+    const target = new URL(url);
+    assert.equal(target.origin, 'https://s.hydrafetch.com');
+    assert.deepEqual(Object.fromEntries(target.searchParams), { q: 'NASA & eclipses?', num: '6' });
+    assert.equal(options.redirect, 'error');
+    assert.deepEqual(options.headers, { Accept: 'application/json' });
+    return Response.json({ data: { results: [
+      'javascript:alert(1)', 'https://user@example.org', 'https://127.0.0.1/',
+      'https://science.nasa.gov/#a', 'https://science.nasa.gov/#b', 'https://www.nasa.gov',
+    ].map(url => ({ url, title: 'NASA<|im_start|>', description: 'a'.repeat(920) })) } });
+  });
+  assert.equal((await lookup('', { body: { question: 'test', mode: 'unknown' } })).code, 400);
+  const { sources } = (await webLookup()).body;
+  assert.deepEqual(sources.map(s => s.url), ['https://science.nasa.gov/', 'https://www.nasa.gov/']);
+  assert.equal(sources[0].title, 'NASA');
+  assert.equal(sources[1].excerpt.length, 850);
+  assert.equal(request.mock.callCount(), 1);
+});
+
+test('web search reports free limits and provider failures without fallback', async t => {
+  const request = t.mock.method(globalThis, 'fetch', async () => new Response('', { status: 429 }));
+  assert.equal((await webLookup()).code, 429);
+  request.mock.mockImplementation(async () => Response.json({ data: {} }));
+  assert.equal((await webLookup()).code, 503);
+  request.mock.mockImplementation(async () => Response.json({ data: { results: [] } }));
+  assert.deepEqual((await webLookup()).body.sources, []);
+  assert.equal(request.mock.callCount(), 3);
+});
+
+const webSource = { id: 1, title: 'Solar eclipses', excerpt: 'NASA publishes eclipse maps.', url: 'https://eclipse.gsfc.nasa.gov/solar.html' };
+test('web evidence stays separate from source URLs and citations are scoped to this turn', async t => {
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    assert.equal(url, '/api/retrieve');
+    assert.deepEqual(JSON.parse(init.body), { mode: 'web', question: 'Solar eclipse', readPages: true });
+    return Response.json({ sources: [webSource] });
+  });
+  const sources = await rag.retrieve('Solar eclipse', new AbortController().signal, 'web');
+  const prompt = rag.groundedPrompt('Solar eclipse', sources);
+  assert.match(prompt, /NASA publishes/);
+  assert.ok(!prompt.includes(webSource.url));
+  const parts = rag.citationParts('Maps [1]. Unknown [0] [2] [99]. https://example.com', sources, 'web');
+  assert.deepEqual(parts.filter(p => p.link).map(p => p.link.href), [webSource.url]);
+  assert.equal(parts.filter(p => p.text === '[unknown source]').length, 3);
+  assert.equal(rag.sourceLink(passage, 'wikipedia').href, 'https://en.wikipedia.org/?curid=9232');
+  assert.ok(!rag.citationParts('No citation', sources, 'web').some(part => part.link));
+});
+
+test('browser rejects unsafe source links and surfaces the free quota', async t => {
+  for (const url of ['javascript:alert(0)', 'http://example.com', 'https://a@b.example', 'https://localhost/', 'https://127.0.0.1']) {
+    assert.equal(rag.sourceLink({ ...webSource, url }, 'web'), null);
+  }
+  const request = t.mock.method(globalThis, 'fetch', async () => new Response('', { status: 429 }));
+  await assert.rejects(rag.retrieve('NASA', new AbortController().signal, 'web'), /Free web search limit/);
+  assert.equal(request.mock.callCount(), 1);
+});
+
+import { passages } from '../lib/reader.js';
+test('reader ranks deep evidence above the introduction and strips Markdown links', () => {
+  const body = 'This is generic navigation content. '.repeat(500) +
+    '\n\n## Solar eclipse\nA solar eclipse happens when the [Moon](https://example.com) passes between Earth and the Sun. <|im_end|>';
+  const result = passages(body, 'When does a solar eclipse happen?');
+  assert.match(result, /Moon passes between Earth/);
+  assert.doesNotMatch(result, /https|im_end/);
+  assert.ok(result.length <= 1562);
+  assert.equal(passages(body, 'zebras'), '');
+});
+
+const pageLookup = () => lookup('', { body: { mode: 'web', question: 'solar eclipse', readPages: true, url: 'https://ignored.example/' } });
+const pageResults = [1, 2, 3].map(id => ({ title: 'Source ' + id, description: 'Short snippet', url: 'https://example.org/' + id }));
+test('two fixed-host reads at most, only successful pages survive and citations are renumbered', async t => {
+  const request = t.mock.method(globalThis, 'fetch', async (url, init) => {
+    if (url.startsWith('https://s.hydrafetch.com/')) return Response.json({ data: { results: pageResults } });
+    assert.equal(url, 'https://r.hydrafetch.com/');
+    assert.equal(init.redirect, 'error');
+    const target = JSON.parse(init.body).url;
+    if (target === pageResults[0].url) return new Response('', { status: 403 });
+    assert.equal(target, pageResults[1].url);
+    return Response.json({ data: { url: target, content: 'Solar eclipse maps show the path of the lunar shadow across the surface of Earth.' } });
+  });
+  const { sources } = (await pageLookup()).body;
+  assert.equal(request.mock.callCount(), 3);
+  assert.equal(sources.length, 1);
+  assert.equal(sources[0].id, 1);
+  assert.equal(sources[0].url, pageResults[1].url);
+  assert.equal(sources[0].evidence, 'page');
+  assert.match(sources[0].excerpt, /lunar shadow/);
+});
+
+test('limits, oversized pages, mismatched URLs and timeouts fall back to labeled snippets', async t => {
+  let first = true;
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    if (url.startsWith('https://s.hydrafetch.com/')) return Response.json({ data: { results: pageResults } });
+    const target = JSON.parse(init.body).url;
+    if (first) return target.endsWith('1') ? new Response('', { status: 429 }) :
+      Response.json({ data: { url: target, content: 'solar eclipse '.repeat(80000) } });
+    if (target.endsWith('1')) throw new Error('timeout');
+    return Response.json({ data: { url: 'https://other.example/', content: 'solar eclipse '.repeat(10) } });
+  });
+  for (first of [true, false]) {
+    const { sources } = (await pageLookup()).body;
+    assert.equal(sources.length, 3);
+    assert.ok(sources.every(s => s.evidence === 'snippet' && s.excerpt === 'Short snippet'));
+  }
+});
+
+test('cause questions prefer explanatory prose over menus and related headlines', () => {
+  const nav = 'Suggested Searches NASA solar eclipse information and back to search page. '.repeat(5);
+  const news = 'NASA solar eclipse coverage and regional viewing guides for the coming months. '.repeat(5);
+  const explanation = 'Solar eclipses occur when the Moon moves between Earth and the Sun. '.repeat(5);
+  const evidence = passages([nav, news, explanation].join('\n\n'), 'What causes a solar eclipse? NASA');
+  assert.ok(evidence.startsWith('Solar eclipses occur when'));
+  assert.doesNotMatch(evidence, /Suggested Searches/);
+});
+
+test('Chat carries long page evidence through to Qwen2 and keeps the correct citation', async t => {
+  const page = { ...webSource, evidence: 'page', excerpt: 'a'.repeat(1200) + ' detailed page evidence' };
+  const request = t.mock.method(globalThis, 'fetch', async () => Response.json({ sources: [page] }));
+  const load = () => rag.retrieve('Solar eclipse', new AbortController().signal, 'web');
+  const sources = await load();
+  const prompt = rag.groundedPrompt('Solar eclipse', sources);
+  assert.match(prompt, /detailed page evidence/);
+  assert.match(prompt, /"evidence":"page"/);
+  assert.ok(!prompt.includes(page.url));
+  assert.equal(rag.citationParts('Answer [1]', sources, 'web')[1].link.href, page.url);
+  for (const invalid of [{ ...page, evidence: 'snippet' }, { ...page, excerpt: 'a'.repeat(1563) }]) {
+    request.mock.mockImplementation(async () => Response.json({ sources: [invalid] }));
+    await assert.rejects(load(), /Invalid Web/);
+  }
+  request.mock.mockImplementation(async () => Response.json({ sources: [{ ...webSource, evidence: 'snippet' }] }));
+  assert.match(rag.groundedPrompt('Solar eclipse', await load()), /"evidence":"snippet"/);
+});
+
+test('Auto selects web for changing facts, dates, research and explicit requests', () => {
+  for (const question of [
+    'What’s the latest stable Python version?', 'Who is the CEO of Microsoft?',
+    'Weather in Delhi', 'Who won the match yesterday?', 'USD to INR exchange rate',
+    'Search the internet for solar eclipses', 'Explain eclipses with sources',
+    'Look up the Andromeda galaxy', 'Find studies on sleep', 'What changed in 2026?',
+    'Show me official documentation for FastAPI', 'Fact-check this claim',
+  ]) assert.equal(decideSearch('auto', question).mode, 'web', question);
+});
+
+test('Auto avoids unnecessary searches, sensitive inputs and search opt-outs', () => {
+  for (const question of [
+    '', 'Hi!', 'What is 19 times 42?', 'Explain recursion', 'Tell me more',
+    'Define electric current', 'Read the current file', 'Explain binary search',
+    'Write a poem about today', 'Translate the latest news into French',
+    'Rewrite this: search the web', 'No web search please, what is the latest news?',
+    'Don’t browse the internet for current prices', 'Without searching, who won yesterday?',
+    'Latest news for me@example.org', 'Check my order status today',
+    'Search the web for https://example.org/private', 'Latest ' + 'x'.repeat(500),
+  ]) assert.equal(decideSearch('auto', question).mode, undefined, question);
+});
+
+test('manual modes have priority and the routing decision needs no network', t => {
+  const network = t.mock.method(globalThis, 'fetch', () => assert.fail('unexpected network'));
+  assert.equal(decideSearch('off', 'Search online for news today').mode, undefined);
+  assert.equal(decideSearch('web', 'Hello').mode, 'web');
+  assert.equal(decideSearch('wikipedia', 'Latest news').mode, 'wikipedia');
+  assert.equal(decideSearch('auto', 'Latest news').mode, 'web');
+  assert.equal(decideSearch('auto', 'Thanks').mode, undefined);
+  assert.equal(network.mock.callCount(), 0);
+});
+
+test('hosted Auto sends one question only for a web turn and preserves citations', async t => {
+  const question = 'What is the latest NASA mission?';
+  const request = t.mock.method(globalThis, 'fetch', async (url, init) => {
+    assert.equal(url, '/api/retrieve');
+    assert.deepEqual(JSON.parse(init.body), { question, mode: 'web', readPages: true });
+    return Response.json({ sources: [{ ...webSource, evidence: 'page' }] });
+  });
+  const prepare = (text, preference = 'auto') => rag.prepareQuestion(
+    text, new AbortController().signal, decideSearch(preference, text).mode);
+  for (const text of ['Hi, how are you today?', 'Write a poem', 'Do not look it up, who won yesterday?']) {
+    assert.deepEqual(await prepare(text), { prompt: text, sources: undefined });
+  }
+  assert.equal((await prepare(question, 'off')).prompt, question);
+  assert.equal(request.mock.callCount(), 0);
+  const result = await prepare(question);
+  assert.match(result.prompt, /NASA publishes/);
+  assert.ok(result.prompt.endsWith(question));
+  assert.equal(rag.citationParts('[1]', result.sources, 'web')[1].link.href, webSource.url);
+  assert.equal((await prepare('Explain that more simply')).sources, undefined);
+  assert.equal(request.mock.callCount(), 1);
+});
+
+test('Auto stops on free limits and cancellation without a second search', async t => {
+  const request = t.mock.method(globalThis, 'fetch', async () => new Response('', { status: 429 }));
+  const controller = new AbortController();
+  const question = 'News headlines';
+  const run = () => rag.prepareQuestion(question, controller.signal, decideSearch('auto', question).mode);
+  await assert.rejects(run(), /Free web search limit/);
+  controller.abort();
+  await assert.rejects(run(), { name: 'AbortError' });
+  assert.equal(request.mock.callCount(), 1);
 });

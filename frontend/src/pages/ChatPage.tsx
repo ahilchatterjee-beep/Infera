@@ -1,5 +1,6 @@
 import { spaceMode } from '../api/space';
-import { groundedPrompt, retrieve } from '../api/retrieval';
+import { citationParts, prepareQuestion, SearchError, sourceLink, type SearchMode, type Passage } from '../api/retrieval';
+import { decideSearch, type SearchPreference } from '../api/searchDecision';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { INPUT_TOKENS, MESSAGE_CHARS, charLabel, inputLabel } from '../api/contextLimits';
 import ReactMarkdown from 'react-markdown';
@@ -150,6 +151,23 @@ function ResponseStatsBar({
   );
 }
 
+function SourcedAnswer({ content, sources, mode, streaming }: {
+  content: string; sources: Passage[]; mode: SearchMode; streaming: boolean;
+}) {
+  const parts = citationParts(content, sources, mode);
+  return (
+    <div className="whitespace-pre-wrap break-words text-sm leading-relaxed">
+      {parts.map((part, i) => part.link ? (
+        <a key={i} className="font-medium underline text-[var(--accent)]" title={part.link.hostname}
+          href={part.link.href} target="_blank" rel="noopener noreferrer">{part.text}</a>
+      ) : part.text)}
+      {!streaming && !parts.some(p => p.link) && (
+        <p className="mt-2 text-xs text-[var(--text-muted)]">No valid inline citations. Check the retrieved sources below.</p>
+      )}
+    </div>
+  );
+}
+
 function MessageMarkdown({ content }: { content: string }) {
   return (
     <div className="infera-prose">
@@ -188,6 +206,7 @@ export function ChatPage() {
     setConversationDraft,
     params,
     settings,
+    updateSettings,
     connectionStatus,
     serverMetrics,
     apiBase,
@@ -200,7 +219,8 @@ export function ChatPage() {
   const { pushToast } = useToast();
 
   const [input, setInput] = useState(activeConversation?.draft ?? '');
-  const [wiki, setWiki] = useState(false);
+  const preference = spaceMode ? settings.searchPreference : 'off';
+  const preview = useMemo(() => decideSearch(preference, input), [preference, input]);
   const [streamingMsgId, setStreamingMsgId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [editingMsgId, setEditingMsgId] = useState<string | null>(null);
@@ -279,9 +299,10 @@ export function ChatPage() {
   };
 
   const runPrompt = async (promptText: string, replaceAt?: number) => {
-    const wikipedia = wiki;
     const trimmed = promptText.trim();
     if (!trimmed || trimmed.length > MESSAGE_CHARS || streamingMsgId) return;
+    // Edits, starter prompts and retries may differ from the current draft.
+    const decision = decideSearch(preference, trimmed);
 
     const convId = activeConversationId || createConversation();
     const history = chatHistory(messages, replaceAt);
@@ -302,7 +323,8 @@ export function ChatPage() {
     const asstMsg: ChatMessage = {
       id: asstId,
       role: 'assistant',
-      wikipedia,
+      searchMode: decision.mode,
+      autoSearchReason: preference === 'auto' ? decision.reason : undefined,
       content: '',
       createdAt: new Date().toISOString(),
       status: 'sending',
@@ -404,21 +426,17 @@ export function ChatPage() {
     };
 
     if (isLive) {
-      let prompt = trimmed;
-      if (wikipedia) {
-        try {
-          const sources = await retrieve(trimmed, controller.signal);
-          if (controller.signal.aborted) return;
-          updateMessage(convId, asstId, { sources });
-          prompt = groundedPrompt(trimmed, sources);
-        } catch (error) {
-          if (!controller.signal.aborted) callbacks.onError(
-            error instanceof Error && error.message.includes('Wikipedia')
-              ? error.message : 'Wikipedia search failed. Please retry.');
-          return;
-        }
+      let prepared;
+      try {
+        prepared = await prepareQuestion(trimmed, controller.signal, decision.mode);
+      } catch (error) {
+        if (!controller.signal.aborted) callbacks.onError(
+          error instanceof SearchError ? error.message : 'Search failed. Please retry.');
+        return;
       }
-      await streamGenerate(apiBase, prompt, params, controller.signal, callbacks, history);
+      if (controller.signal.aborted) return;
+      if (prepared.sources) updateMessage(convId, asstId, { sources: prepared.sources });
+      await streamGenerate(apiBase, prepared.prompt, params, controller.signal, callbacks, history);
     } else {
       await streamRecordedReplay(trimmed, controller.signal, callbacks);
     }
@@ -610,7 +628,12 @@ export function ChatPage() {
                       <div className="mb-1.5 flex flex-wrap items-center gap-2">
                         <span className="text-[13px] font-semibold text-[var(--text-primary)]">Infera</span>
                         <span className="font-mono text-[11px] text-[var(--text-muted)]">Qwen2-0.5B-Instruct</span>
-                        {msg.status === 'sending' && <Badge tone="info">{msg.wikipedia && !msg.sources ? 'Searching Wikipedia…' : 'Sending request…'}</Badge>}
+                        {msg.autoSearchReason && (
+                          <span className="text-[11px] text-[var(--text-secondary)]" title={msg.autoSearchReason}>
+                            Auto · {msg.searchMode === 'web' ? 'Web search' : 'No search'}
+                          </span>
+                        )}
+                        {msg.status === 'sending' && <Badge tone="info">{msg.searchMode && !msg.sources ? (msg.searchMode === 'web' ? 'Searching and reading pages…' : 'Searching Wikipedia…') : 'Sending request…'}</Badge>}
                         {msg.status === 'queued' && <Badge tone="warning">Waiting in queue…</Badge>}
                         {msg.status === 'prefill' && <Badge tone="accent">Processing prompt…</Badge>}
                         {msg.status === 'generating' && <Badge tone="teal" dot pulse>Generating</Badge>}
@@ -653,7 +676,10 @@ export function ChatPage() {
                         <div className="rounded-[14px] border border-[var(--border)] bg-[var(--surface-glass)] backdrop-blur-md px-4 py-3.5 shadow-[var(--shadow-panel)]">
                           {msg.content ? (
                             <div className="relative">
-                              <MessageMarkdown content={msg.content} />
+                              {msg.sources?.length ? (
+                                <SourcedAnswer content={msg.content} sources={msg.sources}
+                                  mode={msg.searchMode ?? 'wikipedia'} streaming={isStreaming} />
+                              ) : <MessageMarkdown content={msg.content} />}
                               {isStreaming && (
                                 <span
                                   aria-hidden="true"
@@ -664,7 +690,7 @@ export function ChatPage() {
                           ) : (
                             <div className="flex items-center gap-2 py-1 text-xs text-[var(--text-muted)]">
                               <span className="h-2 w-2 rounded-full bg-[var(--accent)] animate-infera-cursor" />
-                              <span>{msg.status === 'stopped' ? 'Stopped' : msg.wikipedia && !msg.sources ? 'Finding relevant passages…' : msg.status === 'prefill' ? 'Prefilling prompt KV cache…' : 'Waiting for first token…'}</span>
+                              <span>{msg.status === 'stopped' ? 'Stopped' : msg.searchMode && !msg.sources ? 'Finding relevant passages…' : msg.status === 'prefill' ? 'Prefilling prompt KV cache…' : 'Waiting for first token…'}</span>
                             </div>
                           )}
                         </div>
@@ -691,15 +717,22 @@ export function ChatPage() {
 
                       {msg.sources?.length ? (
                         <details className="mt-2 text-xs text-[var(--text-secondary)]">
-                          <summary className="cursor-pointer">Wikipedia sources ({msg.sources.length}) · Check the answer</summary>
-                          {msg.sources.map(({ id, title, excerpt }, i) => (
-                            <div className="mt-2 space-y-1 break-words" key={id}>
-                              <a className="underline" href={`https://en.wikipedia.org/?curid=${id}`} target="_blank" rel="noopener noreferrer">
-                                [{i + 1}] {title}
+                          <summary className="cursor-pointer">
+                            {msg.searchMode !== 'web' ? 'Wikipedia sources'
+                              : msg.sources.some(s => s.evidence === 'page') ? 'Webpage passages' : 'Search snippets only'}
+                            {' '}({msg.sources.length}) · Check the answer
+                          </summary>
+                          {msg.sources.map((source, i) => {
+                            const link = sourceLink(source, msg.searchMode ?? 'wikipedia');
+                            return link && (
+                            <div className="mt-2 space-y-1 break-words" key={source.id}>
+                              <a className="underline" href={link.href} target="_blank" rel="noopener noreferrer">
+                                [{i + 1}] {source.title} · {link.hostname}
                               </a>
-                              <p>{excerpt}</p>
+                              <p className="whitespace-pre-line">{source.excerpt}</p>
                             </div>
-                          ))}
+                            );
+                          })}
                         </details>
                       ) : null}
 
@@ -839,11 +872,14 @@ export function ChatPage() {
             <div className="flex flex-wrap items-center justify-between gap-2 px-3 pb-2.5">
               <div className="flex flex-wrap items-center gap-1.5">
                 {spaceMode && (
-                  <button type="button" aria-pressed={wiki} disabled={!!streamingMsgId}
-                    onClick={() => setWiki(!wiki)}
-                    className="cursor-pointer rounded-full border border-[var(--border)] px-2.5 py-1 text-[11px] font-medium aria-pressed:border-[var(--border-accent)] aria-pressed:text-[var(--accent)]">
-                    Wikipedia {wiki ? 'on' : 'off'}
-                  </button>
+                  <select aria-label="Search source" disabled={!!streamingMsgId} value={preference}
+                    onChange={e => updateSettings({ searchPreference: e.target.value as SearchPreference })}
+                    className="cursor-pointer rounded-full border border-[var(--border)] bg-[var(--surface-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-primary)]">
+                    <option value="auto">Auto</option>
+                    <option value="off">Search off</option>
+                    <option value="web">Web search</option>
+                    <option value="wikipedia">Wikipedia</option>
+                  </select>
                 )}
                 <button
                   type="button"
@@ -898,7 +934,14 @@ export function ChatPage() {
           </div>
 
           <p className="text-center text-[10.5px] text-[var(--text-muted)]">
-            {wiki && 'Name the topic in each question (500 characters max). Vercel sends keywords to English Wikipedia. '}
+            {preference === 'auto' && (
+              <span role="status" className="block text-[11.5px] text-[var(--text-secondary)]">
+                {input.trim() ? `${preview.mode ? 'Will search the web' : 'No web search'} · ${preview.reason}`
+                  : 'Auto may send your question to Hydrafetch for current facts or sources.'}
+              </span>
+            )}
+            {preview.mode === 'web' && 'Vercel sends your question (500 characters max) to Hydrafetch and requests up to two pages. Shared free limits apply. '}
+            {preview.mode === 'wikipedia' && 'Name the topic in each question (500 characters max). Vercel sends keywords to English Wikipedia. '}
             {spaceMode ? 'Free ZeroGPU · Prompts and recent turns go to Hugging Face. Avoid sensitive information. Queues and daily limits apply. ' : publicOrigin && 'Public demo · Prompts and recent turns go to a shared server. Avoid sensitive information. '}
             {connectionStatus === 'connected'
               ? contextEstimate >= INPUT_TOKENS && historyEstimate > 0

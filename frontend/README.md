@@ -58,13 +58,38 @@ POST JSON `{"question":"Who designed the Eiffel Tower?"}` to `/api/retrieve`
 on a preview to check English Wikipedia retrieval. Only search keywords
 go to Wikipedia. The function keeps no index and uses no API key.
 
-In hosted Chat, turn **Wikipedia** on before sending a short question.
-It starts off. Retry and Regenerate use the current switch setting.
-Name the subject in each question because search receives no previous turns.
-The browser sends up to three article introductions with the question to
-Qwen2. Expand Wikipedia sources to compare the answer with the excerpts.
-The model can misread evidence or omit citations. Search failures stop
-generation. This feature requires the Vercel function and free quotas.
+Hosted Chat defaults to **Auto**. English rules in the hosted browser app
+preview whether the draft needs web search. The decision uses no GPU, network
+request or chat history. Sending a question about changing facts, recent
+events or requested sources can send that question to Hydrafetch. Ordinary
+chat and writing tasks generally go straight to Qwen2. The rules can miss
+intent or private content. Avoid sensitive inputs. **Search off** disables
+retrieval, while **Web search** and **Wikipedia** force the selected source.
+All modes still send the prompt and recent history to the Space.
+
+The selection is saved with other settings when local history is enabled.
+Edits, Retry and Regenerate use the current selection and submitted question.
+Each Auto reply records its decision. A failed search shows an error so you
+can retry or change modes. Local FastAPI and replay builds do not use Auto.
+Name the subject in each question (500 characters maximum). Search receives
+no previous turns. Web mode posts `{"mode":"web","question":"NASA solar eclipse","readPages":true}`
+to the same function, which sends the current question to
+[Hydrafetch keyless search](https://hydrafetch.com/docs/keyless/).
+The free endpoint has per-address and shared limits. Cloud users can share
+an allowance. There is no paid fallback or automatic retry.
+
+Web search asks the keyless reader for up to two public HTTPS results.
+Each read has a nine-second deadline and a 1 MiB response limit. The server
+ranks passages across the returned page text by distinct question terms.
+Qwen2 gets up to two passages per page (1,562 characters total per page).
+When only one page succeeds, its passages are the only evidence. When neither
+provides relevant readable text, Chat shows **Search snippets only** and uses
+up to three snippets. A missing or false `readPages` keeps the legacy snippet API.
+Wikipedia still supplies article introductions. Sourced answers use plain text with clickable
+numbered references mapped to that turn's retrieved URLs. Expand the results
+to see the titles, domains and excerpts. Matching a number to a link cannot
+verify a claim. Check the source before relying on it. Search errors and
+empty results stop generation. Use a Vercel preview for live retrieval.
 
 The browser talks directly to the public [Infera Space](https://huggingface.co/spaces/Ahilgotlost/Infera).
 Generation uses no API keys or paid inference APIs. Requests

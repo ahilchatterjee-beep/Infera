@@ -1,5 +1,42 @@
 # Mini LLM inference server
 
+## Layer 51 — Auto in hosted Chat
+
+[#117](https://github.com/ahilchatterjee-beep/Infera/issues/117) on
+feature/51-auto-search-chat defaults hosted Chat to Auto, previews the route
+and keeps per-turn decisions separate from the saved source preference.
+
+## Layer 50 — Automatic search decisions
+
+[#116](https://github.com/ahilchatterjee-beep/Infera/issues/116) on
+feature/50-auto-search-routing adds a rule-based decision for each question.
+The decision uses no model call, network request or previous turns.
+
+## Layer 49 — Webpage evidence in Chat
+
+[#113](https://github.com/ahilchatterjee-beep/Infera/issues/113) on
+feature/49-page-evidence enables page reading for Web search, preserves
+numbered links and distinguishes passages from snippet-only answers.
+
+## Layer 48 — Read public pages
+
+[#112](https://github.com/ahilchatterjee-beep/Infera/issues/112) on
+feature/48-full-page-reader adds opt-in page reading to the Web API.
+It ranks passages across two reader responses and marks snippet fallback.
+
+## Layer 47 — Web citations
+
+[#108](https://github.com/ahilchatterjee-beep/Infera/issues/108) on
+feature/47-web-citations adds Web search alongside Wikipedia and Search off.
+Numbered references link to retrieved sources for that reply. The source
+list remains available if Qwen2 omits inline references.
+
+## Layer 46 — Keyless web search
+
+[#107](https://github.com/ahilchatterjee-beep/Infera/issues/107) on
+feature/46-web-search adds live Hydrafetch snippets to the Vercel endpoint.
+The server never visits URLs supplied by search results.
+
 ## Layer 45 — Wikipedia in hosted Chat
 
 [#104](https://github.com/ahilchatterjee-beep/Infera/issues/104) on
