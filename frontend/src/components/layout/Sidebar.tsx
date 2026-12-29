@@ -170,7 +170,8 @@ export function Sidebar() {
         aria-label="Primary navigation"
         className={cn(
           'infera-sidebar-surface relative z-20 flex h-full flex-col transition-all duration-[var(--dur-panel)] select-none shrink-0',
-          isMobileDrawer ? 'w-[280px]' : collapsed ? 'w-[68px]' : 'w-[256px]'
+          !isMobileDrawer && 'infera-wing-left',
+          isMobileDrawer ? 'w-[280px]' : collapsed ? 'w-[68px]' : 'w-[248px]'
         )}
       >
         {/* Brand header */}
@@ -323,9 +324,9 @@ export function Sidebar() {
           </button>
         </nav>
 
-        {/* Mini Spatial HUD Pathway */}
+        {/* Mini Spatial HUD Pathway + 3-card live telemetry gauges */}
         {!collapsed && (
-          <div className="mt-3">
+          <div className="mt-2.5 space-y-1.5">
             <PathwayTopologyMini active={backdropActivity === 'decoding' || backdropActivity === 'prefill'} />
           </div>
         )}
