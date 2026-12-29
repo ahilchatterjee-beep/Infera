@@ -347,7 +347,7 @@ const webSource = { id: 1, title: 'Solar eclipses', excerpt: 'NASA publishes ecl
 test('web evidence stays separate from source URLs and citations are scoped to this turn', async t => {
   t.mock.method(globalThis, 'fetch', async (url, init) => {
     assert.equal(url, '/api/retrieve');
-    assert.deepEqual(JSON.parse(init.body), { mode: 'web', question: 'Solar eclipse' });
+    assert.deepEqual(JSON.parse(init.body), { mode: 'web', question: 'Solar eclipse', readPages: true });
     return Response.json({ sources: [webSource] });
   });
   const sources = await rag.retrieve('Solar eclipse', new AbortController().signal, 'web');
@@ -417,4 +417,31 @@ test('limits, oversized pages, mismatched URLs and timeouts fall back to labeled
     assert.equal(sources.length, 3);
     assert.ok(sources.every(s => s.evidence === 'snippet' && s.excerpt === 'Short snippet'));
   }
+});
+
+test('cause questions prefer explanatory prose over menus and related headlines', () => {
+  const nav = 'Suggested Searches NASA solar eclipse information and back to search page. '.repeat(5);
+  const news = 'NASA solar eclipse coverage and regional viewing guides for the coming months. '.repeat(5);
+  const explanation = 'Solar eclipses occur when the Moon moves between Earth and the Sun. '.repeat(5);
+  const evidence = passages([nav, news, explanation].join('\n\n'), 'What causes a solar eclipse? NASA');
+  assert.ok(evidence.startsWith('Solar eclipses occur when'));
+  assert.doesNotMatch(evidence, /Suggested Searches/);
+});
+
+test('Chat carries long page evidence through to Qwen2 and keeps the correct citation', async t => {
+  const page = { ...webSource, evidence: 'page', excerpt: 'a'.repeat(1200) + ' detailed page evidence' };
+  const request = t.mock.method(globalThis, 'fetch', async () => Response.json({ sources: [page] }));
+  const load = () => rag.retrieve('Solar eclipse', new AbortController().signal, 'web');
+  const sources = await load();
+  const prompt = rag.groundedPrompt('Solar eclipse', sources);
+  assert.match(prompt, /detailed page evidence/);
+  assert.match(prompt, /"evidence":"page"/);
+  assert.ok(!prompt.includes(page.url));
+  assert.equal(rag.citationParts('Answer [1]', sources, 'web')[1].link.href, page.url);
+  for (const invalid of [{ ...page, evidence: 'snippet' }, { ...page, excerpt: 'a'.repeat(1563) }]) {
+    request.mock.mockImplementation(async () => Response.json({ sources: [invalid] }));
+    await assert.rejects(load(), /Invalid Web/);
+  }
+  request.mock.mockImplementation(async () => Response.json({ sources: [{ ...webSource, evidence: 'snippet' }] }));
+  assert.match(rag.groundedPrompt('Solar eclipse', await load()), /"evidence":"snippet"/);
 });

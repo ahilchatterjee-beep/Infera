@@ -61,14 +61,20 @@ go to Wikipedia. The function keeps no index and uses no API key.
 Hosted Chat starts with **Search off**. Select **Web search** or **Wikipedia**
 before sending a question. Retry and Regenerate use the current selection.
 Name the subject in each question (500 characters maximum). Search receives
-no previous turns. Web mode posts `{"mode":"web","question":"NASA solar eclipse"}`
+no previous turns. Web mode posts `{"mode":"web","question":"NASA solar eclipse","readPages":true}`
 to the same function, which sends the current question to
 [Hydrafetch keyless search](https://hydrafetch.com/docs/keyless/).
 The free endpoint has per-address and shared limits. Cloud users can share
 an allowance. There is no paid fallback or automatic retry.
 
-Qwen2 receives up to three result snippets or Wikipedia introductions.
-Search does not read full pages. Sourced answers use plain text with clickable
+Web search asks the keyless reader for up to two public HTTPS results.
+Each read has a nine-second deadline and a 1 MiB response limit. The server
+ranks passages across the returned page text by distinct question terms.
+Qwen2 gets up to two passages per page (1,562 characters total per page).
+When only one page succeeds, its passages are the only evidence. When neither
+provides relevant readable text, Chat shows **Search snippets only** and uses
+up to three snippets. A missing or false `readPages` keeps the legacy snippet API.
+Wikipedia still supplies article introductions. Sourced answers use plain text with clickable
 numbered references mapped to that turn's retrieved URLs. Expand the results
 to see the titles, domains and excerpts. Matching a number to a link cannot
 verify a claim. Check the source before relying on it. Search errors and

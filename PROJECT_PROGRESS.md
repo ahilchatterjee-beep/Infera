@@ -1,5 +1,11 @@
 # Mini LLM inference server
 
+## Layer 49 — Webpage evidence in Chat
+
+[#113](https://github.com/ahilchatterjee-beep/Infera/issues/113) on
+feature/49-page-evidence enables page reading for Web search, preserves
+numbered links and distinguishes passages from snippet-only answers.
+
 ## Layer 48 — Read public pages
 
 [#112](https://github.com/ahilchatterjee-beep/Infera/issues/112) on
