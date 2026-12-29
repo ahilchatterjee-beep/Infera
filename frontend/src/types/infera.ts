@@ -12,7 +12,7 @@ export type DensityMode = 'compact' | 'comfortable';
 export type DataSourceMode = 'live' | 'replay' | 'simulated' | 'historical' | 'future' | 'unavailable';
 export type ConnectionStatus = 'connected' | 'checking' | 'disconnected' | 'demo';
 
-export type BackdropActivity = 'idle' | 'prefill' | 'decoding' | 'error';
+export type BackdropActivity = 'retrieving' | 'waiting' | 'replay' | 'idle' | 'prefill' | 'decoding' | 'error';
 
 export type GenerationPresetId = 'default' | 'precise' | 'balanced' | 'creative' | 'deterministic' | 'custom';
 
@@ -66,6 +66,7 @@ export type MessageStatus =
   | 'disconnected';
 
 export interface ChatMessage {
+  trace?: import('../api/execution').Trace;
   contextualQuery?: string;
   searchDisabled?: boolean;
   autoSearchReason?: string;
