@@ -16,15 +16,15 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
-    'text-white border border-indigo-400/35 [background:var(--cta-gradient)] hover:[background:var(--cta-gradient-hover)] shadow-[0_0_20px_rgba(99,102,241,0.28)] active:scale-[0.98]',
+    'text-white border border-cyan-300/45 [background:var(--cta-gradient)] hover:[background:var(--cta-gradient-hover)] shadow-[0_0_22px_rgba(56,232,255,0.28)] active:scale-[0.98]',
   secondary:
-    'bg-[var(--surface-elevated)] text-[var(--text-primary)] border border-[var(--border)] hover:bg-[var(--surface-hover)] hover:border-[var(--border-strong)] active:scale-[0.98]',
+    'bg-[var(--surface-elevated)]/85 text-[var(--text-primary)] border border-[var(--border)] hover:bg-[var(--surface-hover)] hover:border-[var(--border-strong)] hover:shadow-[var(--glow-cyan)] active:scale-[0.98]',
   tertiary:
-    'bg-[var(--accent-soft)] text-[var(--accent-hover)] [data-theme=light]:text-[var(--accent)] border border-[var(--border-accent)] hover:bg-[rgba(129,140,248,0.22)] active:scale-[0.98]',
+    'bg-[var(--accent-soft)] text-[var(--accent-hover)] border border-[var(--border-strong)] hover:bg-[rgba(56,232,255,0.22)] active:scale-[0.98]',
   ghost:
-    'bg-transparent text-[var(--text-secondary)] border border-transparent hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]',
+    'bg-transparent text-[var(--text-secondary)] border border-transparent hover:bg-[var(--surface-hover)]/80 hover:text-[var(--text-primary)]',
   destructive:
-    'bg-[var(--error-soft)] text-[var(--error)] border border-[rgba(248,113,113,0.34)] hover:bg-[rgba(248,113,113,0.22)] active:scale-[0.98]',
+    'bg-[var(--error-soft)] text-[var(--error)] border border-[rgba(251,113,133,0.38)] hover:bg-[rgba(251,113,133,0.24)] active:scale-[0.98]',
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
@@ -63,7 +63,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
           variantClasses[variant],
           sizeClasses[size],
           active && variant === 'ghost' && 'bg-[var(--surface-selected)] text-[var(--text-primary)] border-[var(--border)]',
-          active && variant === 'secondary' && 'bg-[var(--surface-selected)] border-[var(--border-accent)] text-[var(--text-primary)]',
+          active && variant === 'secondary' && 'bg-[var(--surface-selected)] border-[var(--border-strong)] text-[var(--text-primary)]',
           className
         )}
         {...props}

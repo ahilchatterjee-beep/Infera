@@ -6,13 +6,13 @@ import type { DataSourceMode } from '../../types/infera';
 export type BadgeTone = 'neutral' | 'accent' | 'teal' | 'success' | 'warning' | 'error' | 'info';
 
 const toneClasses: Record<BadgeTone, string> = {
-  neutral: 'bg-[var(--surface-elevated)] text-[var(--text-secondary)] border-[var(--border)]',
-  accent: 'bg-[var(--accent-soft)] text-[var(--accent-hover)] border-[var(--border-accent)]',
-  teal: 'bg-[var(--chart-secondary-soft)] text-[var(--chart-secondary)] border-[var(--border-glow)]',
-  success: 'bg-[var(--success-soft)] text-[var(--success)] border-[rgba(52,211,153,0.32)]',
-  warning: 'bg-[var(--warning-soft)] text-[var(--warning)] border-[rgba(251,191,36,0.32)]',
-  error: 'bg-[var(--error-soft)] text-[var(--error)] border-[rgba(248,113,113,0.32)]',
-  info: 'bg-[var(--info-soft)] text-[var(--info)] border-[rgba(96,165,250,0.32)]',
+  neutral: 'bg-[var(--surface-elevated)]/85 text-[var(--text-secondary)] border-[var(--border)]',
+  accent: 'bg-[var(--accent-violet-soft)] text-[var(--accent-violet)] border-[var(--border-accent)]',
+  teal: 'bg-[var(--accent-soft)] text-[var(--accent)] border-[var(--border-glow)]',
+  success: 'bg-[var(--success-soft)] text-[var(--success)] border-[rgba(52,211,153,0.36)]',
+  warning: 'bg-[var(--warning-soft)] text-[var(--warning)] border-[rgba(251,191,36,0.36)]',
+  error: 'bg-[var(--error-soft)] text-[var(--error)] border-[rgba(251,113,133,0.36)]',
+  info: 'bg-[var(--info-soft)] text-[var(--info)] border-[rgba(96,165,250,0.36)]',
 };
 
 export interface BadgeProps {
@@ -30,7 +30,7 @@ export function Badge({ tone = 'neutral', dot, pulse, icon, children, className,
     <span
       title={title}
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium tracking-wide leading-4 whitespace-nowrap',
+        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10.5px] font-mono font-medium tracking-wider leading-4 whitespace-nowrap',
         toneClasses[tone],
         className
       )}
@@ -52,9 +52,9 @@ export function Badge({ tone = 'neutral', dot, pulse, icon, children, className,
 const sourceMeta: Record<DataSourceMode, { label: string; tone: BadgeTone; icon: React.ReactNode; desc: string }> = {
   live: {
     label: 'Live Telemetry',
-    tone: 'success',
+    tone: 'teal',
     icon: <Radio className="h-3 w-3" />,
-    desc: 'Directly returned by the connected local FastAPI inference server.',
+    desc: 'Directly returned by the connected inference server.',
   },
   replay: {
     label: 'Historical Replay',
@@ -105,7 +105,7 @@ export function DataSourceBadge({ mode, compact, className }: { mode: DataSource
 }
 
 export function DeviceBadge({ device, precision }: { device: string; precision?: string }) {
-  const isCuda = device.toLowerCase().includes('cuda') || device.toLowerCase().includes('t4');
+  const isCuda = device.toLowerCase().includes('cuda') || device.toLowerCase().includes('t4') || device.toLowerCase().includes('zerogpu');
   return (
     <Badge
       tone={isCuda ? 'teal' : 'neutral'}

@@ -1,5 +1,17 @@
 # Mini LLM inference server
 
+## Layer 55 — Local RAG Chat
+
+[#127](https://github.com/ahilchatterjee-beep/Infera/issues/127) on
+feature/55-local-rag-chat enables the same Auto, Web and Wikipedia options
+with local Qwen2, plus Search off for offline use.
+
+## Layer 54 — Local search API
+
+[#126](https://github.com/ahilchatterjee-beep/Infera/issues/126) on
+feature/54-local-retrieval reuses the keyless JavaScript reader from
+FastAPI. Both Vite and the combined app can use it without a cloud backend.
+
 ## Layer 53 — Contextual searches in Chat
 
 [#122](https://github.com/ahilchatterjee-beep/Infera/issues/122) on

@@ -28,6 +28,10 @@
     overflow: hidden;
   }
 
+  h1, h2, .font-display {
+    font-family: var(--font-display);
+  }
+
   code,
   pre,
   kbd,
@@ -44,60 +48,167 @@
     box-shadow: var(--focus-ring);
   }
 
-  /* Subtle dark/light scrollbars */
   ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+    width: 7px;
+    height: 7px;
   }
   ::-webkit-scrollbar-track {
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: rgba(137, 147, 164, 0.25);
+    background: rgba(56, 232, 255, 0.24);
     border-radius: 999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: rgba(137, 147, 164, 0.44);
+    background: rgba(56, 232, 255, 0.45);
   }
 }
 
-/* Futuristic subtle glass surface classes */
+/* =========================================================
+ * Orbital Cockpit Holographic HUD Surfaces
+ * ========================================================= */
 .infera-glass {
-  background: var(--surface-glass);
+  position: relative;
+  background:
+    linear-gradient(180deg, rgba(56, 232, 255, 0.04) 0%, transparent 28%),
+    var(--surface-glass);
   backdrop-filter: blur(var(--backdrop-blur));
   -webkit-backdrop-filter: blur(var(--backdrop-blur));
   border: 1px solid var(--border);
   box-shadow: var(--shadow-panel);
 }
 
+.infera-glass::before {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: -1px -1px auto -1px;
+  height: 1px;
+  background: var(--hud-rail-line);
+  opacity: 0.55;
+  border-radius: inherit;
+}
+
 .infera-glass-accent {
-  background: var(--surface-glass);
+  position: relative;
+  background:
+    linear-gradient(135deg, rgba(56, 232, 255, 0.07) 0%, transparent 38%, rgba(167, 139, 250, 0.07) 100%),
+    var(--surface-glass);
+  backdrop-filter: blur(var(--backdrop-blur));
+  -webkit-backdrop-filter: blur(var(--backdrop-blur));
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-panel), var(--glow-cyan);
+}
+
+.infera-glass-accent::before {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: -1px -1px auto -1px;
+  height: 2px;
+  background: var(--hud-rail-line);
+  opacity: 0.85;
+}
+
+/* Amber User Query Helix Card */
+.infera-hud-amber {
+  position: relative;
+  background:
+    linear-gradient(135deg, var(--accent-amber-soft) 0%, rgba(11, 20, 38, 0.72) 55%),
+    var(--surface-elevated-glass);
+  backdrop-filter: blur(var(--backdrop-blur));
+  -webkit-backdrop-filter: blur(var(--backdrop-blur));
+  border: 1px solid var(--border-amber);
+  box-shadow: var(--shadow-panel), var(--glow-amber);
+  border-radius: 14px;
+}
+
+[data-theme='light'] .infera-hud-amber {
+  background:
+    linear-gradient(135deg, rgba(251, 191, 36, 0.14) 0%, rgba(255, 255, 255, 0.92) 60%);
+}
+
+/* Violet-Cyan AI Response Pavilion */
+.infera-hud-violet {
+  position: relative;
+  background:
+    linear-gradient(135deg, var(--accent-violet-soft) 0%, transparent 45%, rgba(56, 232, 255, 0.06) 100%),
+    var(--surface-glass);
   backdrop-filter: blur(var(--backdrop-blur));
   -webkit-backdrop-filter: blur(var(--backdrop-blur));
   border: 1px solid var(--border-accent);
   box-shadow: var(--shadow-panel), var(--glow-indigo);
+  border-radius: 14px;
 }
 
+.infera-hud-violet::before {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: -1px 16px auto 16px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent-violet), var(--accent), transparent);
+}
+
+/* Curved/beveled cockpit frame rails */
 .infera-sidebar-surface {
-  background: var(--sidebar-glass);
+  background:
+    linear-gradient(180deg, rgba(56, 232, 255, 0.05) 0%, transparent 25%, rgba(167, 139, 250, 0.04) 100%),
+    var(--sidebar-glass);
   backdrop-filter: blur(var(--backdrop-blur));
   -webkit-backdrop-filter: blur(var(--backdrop-blur));
-  border-right: 1px solid var(--border);
+  border-right: 1px solid var(--border-strong);
+  box-shadow: 4px 0 30px rgba(0, 0, 0, 0.32), inset -1px 0 0 rgba(56, 232, 255, 0.12);
+}
+
+.infera-right-hud-surface {
+  background:
+    linear-gradient(180deg, rgba(167, 139, 250, 0.05) 0%, transparent 30%, rgba(56, 232, 255, 0.05) 100%),
+    var(--sidebar-glass);
+  backdrop-filter: blur(var(--backdrop-blur));
+  -webkit-backdrop-filter: blur(var(--backdrop-blur));
+  border-left: 1px solid var(--border-strong);
+  box-shadow: -4px 0 30px rgba(0, 0, 0, 0.32), inset 1px 0 0 rgba(167, 139, 250, 0.12);
 }
 
 .infera-topbar-surface {
-  background: var(--bg-glass);
+  position: relative;
+  background:
+    linear-gradient(90deg, rgba(56, 232, 255, 0.07) 0%, var(--bg-glass) 28%, var(--bg-glass) 72%, rgba(167, 139, 250, 0.07) 100%);
   backdrop-filter: blur(var(--backdrop-blur));
   -webkit-backdrop-filter: blur(var(--backdrop-blur));
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--border-strong);
+  box-shadow: 0 4px 28px rgba(0, 0, 0, 0.35);
 }
 
-/* Subtle dot/grid overlay matching futuristic engineering workspace */
-.infera-grid-mask {
-  background-image:
-    linear-gradient(to right, rgba(129, 140, 248, 0.04) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(129, 140, 248, 0.04) 1px, transparent 1px);
-  background-size: 40px 40px;
+.infera-topbar-surface::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: auto 0 -1px 0;
+  height: 1.5px;
+  background: var(--hud-rail-line);
+  opacity: 0.9;
+}
+
+/* Curved Orbital Synapse Dock */
+.infera-synapse-dock {
+  position: relative;
+  background:
+    linear-gradient(180deg, rgba(56, 232, 255, 0.08) 0%, rgba(11, 20, 38, 0.92) 32%, rgba(5, 10, 22, 0.96) 100%);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid var(--border-strong);
+  border-bottom: 0;
+  box-shadow:
+    0 -10px 44px rgba(0, 0, 0, 0.62),
+    0 0 28px rgba(56, 232, 255, 0.14),
+    inset 0 1px 0 rgba(125, 243, 255, 0.35);
+}
+
+[data-theme='light'] .infera-synapse-dock {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(235, 244, 255, 0.96) 100%);
+  box-shadow: 0 -8px 28px rgba(11, 19, 36, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.98);
 }
 
 /* Animations */
@@ -107,9 +218,9 @@
 }
 
 @keyframes infera-pulse-ring {
-  0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.55); }
-  70% { box-shadow: 0 0 0 7px rgba(52, 211, 153, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
+  0% { box-shadow: 0 0 0 0 rgba(56, 232, 255, 0.65); }
+  70% { box-shadow: 0 0 0 8px rgba(56, 232, 255, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(56, 232, 255, 0); }
 }
 
 @keyframes infera-fade-up {
@@ -127,8 +238,18 @@
   to { stroke-dashoffset: 0; }
 }
 
+@keyframes infera-scan {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(200%); }
+}
+
+@keyframes infera-helix-glow {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+
 .animate-infera-cursor {
-  animation: infera-blink 900ms ease-in-out infinite;
+  animation: infera-blink 820ms ease-in-out infinite;
 }
 
 .animate-infera-live-dot {
@@ -140,12 +261,7 @@
 }
 
 .animate-infera-skeleton {
-  background: linear-gradient(
-    90deg,
-    var(--surface-elevated) 25%,
-    var(--surface-hover) 50%,
-    var(--surface-elevated) 75%
-  );
+  background: linear-gradient(90deg, var(--surface-elevated) 25%, var(--surface-hover) 50%, var(--surface-elevated) 75%);
   background-size: 200% 100%;
   animation: infera-shimmer 1.6s ease-in-out infinite;
 }
@@ -155,12 +271,17 @@
   animation: infera-flow-dash 1.1s linear infinite;
 }
 
+.animate-infera-helix {
+  animation: infera-helix-glow 2.4s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-infera-cursor,
   .animate-infera-live-dot,
   .animate-infera-enter,
   .animate-infera-skeleton,
-  .animate-infera-flow {
+  .animate-infera-flow,
+  .animate-infera-helix {
     animation: none !important;
   }
 }
@@ -169,11 +290,12 @@
 [data-reduced-motion='true'] .animate-infera-live-dot,
 [data-reduced-motion='true'] .animate-infera-enter,
 [data-reduced-motion='true'] .animate-infera-skeleton,
-[data-reduced-motion='true'] .animate-infera-flow {
+[data-reduced-motion='true'] .animate-infera-flow,
+[data-reduced-motion='true'] .animate-infera-helix {
   animation: none !important;
 }
 
-/* Custom Range Slider styling */
+/* Range sliders */
 input[type='range'].infera-slider {
   -webkit-appearance: none;
   appearance: none;
@@ -191,14 +313,14 @@ input[type='range'].infera-slider::-webkit-slider-thumb {
   width: 15px;
   height: 15px;
   border-radius: 999px;
-  background: #f3f4f6;
+  background: #eef6ff;
   border: 2px solid var(--accent);
-  box-shadow: 0 0 10px rgba(129, 140, 248, 0.45);
+  box-shadow: 0 0 12px rgba(56, 232, 255, 0.55);
   transition: transform var(--dur-hover) var(--ease-standard);
 }
 
 input[type='range'].infera-slider::-webkit-slider-thumb:hover {
-  transform: scale(1.14);
+  transform: scale(1.16);
 }
 
 input[type='range'].infera-slider:disabled {
@@ -208,20 +330,21 @@ input[type='range'].infera-slider:disabled {
 
 /* Markdown & KaTeX prose styling */
 .infera-prose {
-  font-size: calc(15.5px * var(--ui-font-scale));
+  font-size: calc(15px * var(--ui-font-scale));
   line-height: 1.72;
   color: var(--text-primary);
 }
 .infera-prose p { margin: 0 0 0.9em; }
 .infera-prose p:last-child { margin-bottom: 0; }
 .infera-prose h1, .infera-prose h2, .infera-prose h3 {
+  font-family: var(--font-display);
   font-weight: 600;
   margin: 1.2em 0 0.5em;
   letter-spacing: -0.015em;
 }
-.infera-prose h1 { font-size: 1.35em; }
-.infera-prose h2 { font-size: 1.18em; }
-.infera-prose h3 { font-size: 1.05em; }
+.infera-prose h1 { font-size: 1.32em; }
+.infera-prose h2 { font-size: 1.16em; }
+.infera-prose h3 { font-size: 1.04em; }
 .infera-prose ul, .infera-prose ol { margin: 0.5em 0 0.9em 1.4em; }
 .infera-prose li { margin: 0.25em 0; }
 .infera-prose blockquote {
