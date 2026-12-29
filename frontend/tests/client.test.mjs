@@ -614,3 +614,21 @@ test('local Chat uses its selected FastAPI origin for contextual RAG and skips s
   assert.ok((await prepare('auto')).prompt.endsWith(question));
   assert.equal(request.mock.callCount(), 1);
 });
+
+test('RotaryDial clamps across bottom deadzone without ever wrapping 0 <-> 1', async () => {
+  const { computeSafeDialRatio } = await vite.ssrLoadModule('/src/components/orbital/RotaryDial.tsx');
+  // Bottom-left near 0 (-135 deg) dragging past 6 o'clock (+179 deg / -179 deg) stays pinned at 0
+  assert.equal(computeSafeDialRatio(-1, 20, 0.05, false), 0);
+  assert.equal(computeSafeDialRatio(1, 20, 0.05, false), 0);
+  // Bottom-right near 1 (+135 deg) dragging past 6 o'clock stays pinned at 1
+  assert.equal(computeSafeDialRatio(-1, 20, 0.95, false), 1);
+  assert.equal(computeSafeDialRatio(1, 20, 0.95, false), 1);
+  // Fast jump directly from 0.04 to 0.96 in one frame clamps back to 0
+  assert.equal(computeSafeDialRatio(16, 16, 0.04, false), 0);
+  // Fast jump directly from 0.96 to 0.04 in one frame clamps back to 1
+  assert.equal(computeSafeDialRatio(-16, 16, 0.96, false), 1);
+  // Top center (12 o'clock) returns exact 0.5
+  assert.equal(computeSafeDialRatio(0, -20, 0.3, false), 0.5);
+  // Direct click inside center deadzone returns null (switches to vertical drag)
+  assert.equal(computeSafeDialRatio(1, 1, 0.5, true), null);
+});

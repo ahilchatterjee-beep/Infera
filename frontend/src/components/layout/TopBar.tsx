@@ -7,12 +7,12 @@ import { inputLabel, outputLabel } from '../../api/contextLimits';
 import { Badge, Button, DataSourceBadge, DeviceBadge, Modal } from '../ui';
 
 const SECTION_LABELS: Record<NavSection, string> = {
-  chat: 'Chat Workspace',
-  playground: 'Inference Playground',
-  dashboard: 'Monitoring Dashboard',
-  engine: 'Engine Visualization',
-  benchmarks: 'Benchmarks & Comparisons',
-  tokens: 'Token Inspector',
+  chat: 'Chat',
+  playground: 'Playground',
+  dashboard: 'Dashboard',
+  engine: 'Engine Viz',
+  benchmarks: 'Benchmarks',
+  tokens: 'Tokens',
   settings: 'Settings',
 };
 
@@ -47,62 +47,52 @@ export function TopBar({
 
   return (
     <>
-      <header className="infera-topbar-surface relative z-20 flex h-[58px] shrink-0 items-center justify-between gap-3 px-3 md:px-5">
-        {/* Left: mobile menu + orbital OS header */}
-        <div className="flex min-w-0 items-center gap-2.5">
+      <header className="infera-topbar-surface relative z-20 flex h-[54px] shrink-0 items-center justify-between gap-2 px-3 md:px-4 overflow-hidden">
+        {/* Left: strictly single-line orbital OS breadcrumb */}
+        <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
           <Button
             variant="ghost"
             size="icon"
-            className="md:hidden"
+            className="md:hidden shrink-0"
             onClick={() => setMobileNavOpen(true)}
             aria-label="Open navigation"
           >
             <Menu className="h-5 w-5" />
           </Button>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 text-[12.5px] min-w-0">
-              <span className="hidden sm:inline font-display font-semibold uppercase tracking-[0.16em] text-[var(--accent)]">
+          <div className="min-w-0 flex-1 overflow-hidden">
+            <div className="flex items-center gap-1.5 text-[12.5px] whitespace-nowrap overflow-hidden">
+              <span className="hidden sm:inline shrink-0 font-display font-bold uppercase tracking-[0.14em] text-[var(--accent)]">
                 Infera OS
               </span>
-              <span className="hidden sm:inline font-mono text-[var(--text-muted)]">//</span>
-              {activeSection === 'chat' && (
-                <>
-                  <span className="hidden lg:inline font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--text-secondary)]">
-                    {SECTION_LABELS[activeSection]}
-                  </span>
-                  <span className="hidden lg:inline font-mono text-[var(--text-muted)]">//</span>
-                </>
-              )}
+              <span className="hidden sm:inline shrink-0 font-mono text-[var(--text-muted)]">//</span>
               <span className="truncate font-display font-semibold text-[var(--text-primary)]">{subtitle}</span>
             </div>
-            <div className="hidden sm:flex items-center gap-2 mt-0.5">
+            <div className="hidden sm:flex items-center gap-1.5 whitespace-nowrap overflow-hidden text-[10px] font-mono text-[var(--text-muted)]">
               <button
                 type="button"
                 onClick={() => setModelInfoOpen(true)}
-                className="font-mono text-[10.5px] text-[var(--accent-hover)] hover:underline transition-colors cursor-pointer"
+                className="shrink-0 text-[var(--accent-hover)] hover:underline cursor-pointer"
                 title="View model details"
               >
-                QWEN2-0.5B-INSTRUCT
+                QWEN2-0.5B
               </button>
-              <span className="text-[var(--text-muted)]">·</span>
-              <span className="font-mono text-[10.5px] text-[var(--text-muted)]">~500M params</span>
-              <span className="hidden xl:inline text-[var(--text-muted)]">·</span>
-              <span className="hidden xl:inline font-mono text-[10.5px] text-[var(--text-muted)] tabular-nums">
+              <span className="shrink-0">·</span>
+              <span className="truncate tabular-nums">
                 {isLive && serverMetrics
                   ? `${formatNumber(serverMetrics.tokens_per_second, 1)} tok/s · Q ${serverMetrics.queue_length}/64 · Active ${serverMetrics.active_requests}/8`
                   : spaceMode
-                  ? `Free ZeroGPU · ${outputLabel} output tokens`
-                  : `${inputLabel} input tokens · 8 active / 64 queue cap`}
+                  ? `ZeroGPU · ${outputLabel} out`
+                  : `${inputLabel} in · 8/64 cap`}
               </span>
             </div>
           </div>
         </div>
 
-        {/* Right actions */}
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <div className="hidden xl:flex items-center gap-1.5">
+        {/* Right actions: never wrap, progressive visibility at 2xl */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          <div className="hidden 2xl:flex items-center gap-1.5">
             <DeviceBadge
-              device={isLive ? serverMetrics?.device?.toUpperCase() ?? (spaceMode ? 'ZeroGPU' : 'Local Server') : 'Offline'}
+              device={isLive ? serverMetrics?.device?.toUpperCase() ?? (spaceMode ? 'ZeroGPU' : 'Local') : 'Offline'}
               precision={isLive ? serverMetrics?.precision?.toUpperCase() ?? (spaceMode ? 'FP16' : 'Active') : 'Replay'}
             />
             <DataSourceBadge mode={isLive ? 'live' : 'replay'} compact />
@@ -112,12 +102,11 @@ export function TopBar({
             variant="ghost"
             size="sm"
             onClick={() => setCommandPaletteOpen(true)}
-            className="hidden sm:inline-flex text-[var(--text-muted)]"
+            className="hidden sm:inline-flex text-[var(--text-muted)] px-2"
             leftIcon={<Command className="h-3.5 w-3.5" />}
             title="Open Command Palette (Ctrl+K)"
           >
-            <span className="hidden lg:inline">Search</span>
-            <kbd className="rounded border border-[var(--border)] bg-[var(--surface)] px-1 py-0.5 font-mono text-[10px]">
+            <kbd className="rounded border border-[var(--border)] bg-[var(--surface)] px-1 py-0.5 font-mono text-[9.5px]">
               Ctrl K
             </kbd>
           </Button>
@@ -164,12 +153,11 @@ export function TopBar({
             leftIcon={<SlidersHorizontal className="h-3.5 w-3.5" />}
             title="Toggle Generation Settings"
           >
-            <span className="hidden sm:inline">Parameters</span>
+            <span className="hidden md:inline">Parameters</span>
           </Button>
         </div>
       </header>
 
-      {/* Model Info Modal */}
       <Modal
         open={modelInfoOpen}
         onClose={() => setModelInfoOpen(false)}

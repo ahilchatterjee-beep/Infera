@@ -882,11 +882,16 @@ export function ChatPage({
           </div>
         </div>
 
-        {/* Always-present monumental Living Core Entity hovering over light pedestal on lg+ */}
+        {/* Always-present monumental Living Core Entity hovering over light pedestal on 2xl+ (or lg+ when idle) */}
         {showCore && (
-          <div className="hidden lg:flex w-[270px] xl:w-[300px] 2xl:w-[350px] shrink-0 flex-col items-center justify-center pr-3 pointer-events-auto relative z-10">
+          <div
+            className={cn(
+              'shrink-0 flex-col items-center justify-center pr-2 pointer-events-auto relative z-10',
+              messages.length === 0 ? 'hidden lg:flex w-[260px] 2xl:w-[330px]' : 'hidden 2xl:flex w-[290px]'
+            )}
+          >
             <LivingCoreEntity
-              size={290}
+              size={messages.length === 0 ? 245 : 255}
               activity={backdropActivity}
               theme={resolvedTheme}
               reducedMotion={settings.reducedMotion}
@@ -898,9 +903,9 @@ export function ChatPage({
                   : 'QWEN2-0.5B // DRAG TO ORBIT'
               }
             />
-            <div className="mt-2 flex items-center gap-1.5 font-mono text-[9.5px] uppercase tracking-[0.16em] text-[var(--text-muted)]">
+            <div className="mt-1 flex items-center gap-1.5 font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--text-muted)]">
               <span className={cn('h-1.5 w-1.5 rounded-full', backdropActivity === 'decoding' ? 'bg-[var(--accent)] animate-infera-live-dot' : backdropActivity === 'prefill' ? 'bg-[var(--accent-violet)] animate-infera-live-dot' : 'bg-[var(--success)]')} />
-              <span>{backdropActivity === 'idle' ? 'Core Sync Standby' : `Phase: ${backdropActivity}`}</span>
+              <span>{backdropActivity === 'idle' ? 'Core Standby' : backdropActivity}</span>
               <span>·</span>
               <span>{speedMultiplier.toFixed(1)}×</span>
             </div>
@@ -960,7 +965,7 @@ export function ChatPage({
                   step={0.1}
                   displayValue={params.temperature.toFixed(1)}
                   tone="cyan"
-                  size={52}
+                  size={48}
                   onChange={(v) => setParams((p) => ({ ...p, temperature: Number(v.toFixed(1)), preset: 'custom' }))}
                   onReset={() => setParams((p) => ({ ...p, temperature: 0, preset: 'custom' }))}
                 />
@@ -974,7 +979,7 @@ export function ChatPage({
                   disabledText="greedy"
                   displayValue={params.top_p.toFixed(2)}
                   tone="violet"
-                  size={52}
+                  size={48}
                   onChange={(v) => setParams((p) => ({ ...p, top_p: Number(v.toFixed(2)), preset: 'custom' }))}
                   onReset={() => setParams((p) => ({ ...p, top_p: 1, preset: 'custom' }))}
                 />
@@ -986,15 +991,15 @@ export function ChatPage({
                   step={5}
                   displayValue={`${settings.backdropIntensity}%`}
                   tone="amber"
-                  size={52}
+                  size={48}
                   onChange={(v) => updateSettings({ backdropIntensity: Math.round(v), backdropEnabled: true })}
                   onReset={() => updateSettings({ backdropIntensity: 88, backdropEnabled: true })}
                 />
               </div>
 
-              {/* Center Prompt Matrix + Reactive Waveform */}
+              {/* Center Prompt Matrix + Inline Transmit + Sleek Waveform */}
               <div className="min-w-0 flex-1 space-y-1.5">
-                <div className="rounded-[14px] border border-[var(--border-strong)]/80 bg-[var(--code-bg)]/85 px-3 py-1.5 focus-within:border-[var(--accent)] focus-within:shadow-[var(--glow-cyan)] transition-all">
+                <div className="flex items-end gap-2 rounded-[14px] border border-[var(--border-strong)]/80 bg-[var(--code-bg)]/90 px-2.5 py-1.5 focus-within:border-[var(--accent)] focus-within:shadow-[var(--glow-cyan)] transition-all">
                   <textarea
                     ref={textareaRef}
                     rows={1}
@@ -1009,22 +1014,44 @@ export function ChatPage({
                         void runPrompt(input);
                       }
                     }}
-                    placeholder="Enter command or message Infera… (Enter to send, Shift+Enter for newline)"
+                    placeholder="Enter command or message Infera…"
                     aria-label="Message prompt"
-                    className="block w-full resize-none bg-transparent text-[13.5px] leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:shadow-none"
+                    className="block min-w-0 flex-1 resize-none bg-transparent py-1 text-[13px] leading-snug text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:shadow-none"
                   />
+                  {streamingMsgId ? (
+                    <Button
+                      variant="destructive"
+                      size="xs"
+                      className="shrink-0"
+                      onClick={stopGeneration}
+                      leftIcon={<Square className="h-3 w-3 fill-current" />}
+                    >
+                      Stop
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="primary"
+                      size="xs"
+                      className="shrink-0"
+                      disabled={!input.trim() || overCharLimit}
+                      onClick={() => void runPrompt(input)}
+                      rightIcon={<ArrowUp className="h-3 w-3" />}
+                    >
+                      Send
+                    </Button>
+                  )}
                 </div>
 
-                {/* Controls + live reactive waveform */}
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-1.5">
+                {/* Single-row controls + waveform */}
+                <div className="flex items-center justify-between gap-2 overflow-hidden">
+                  <div className="flex items-center gap-1.5 shrink-0">
                     {searchAvailable && (
                       <select
                         aria-label="Search source"
                         disabled={!!streamingMsgId}
                         value={preference}
                         onChange={(e) => updateSettings({ searchPreference: e.target.value as SearchPreference })}
-                        className="cursor-pointer rounded-full border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-2.5 py-0.5 text-[10.5px] font-mono text-[var(--text-primary)]"
+                        className="cursor-pointer rounded-full border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-2 py-0.5 text-[10px] font-mono text-[var(--text-primary)]"
                       >
                         <option value="auto">Auto</option>
                         <option value="off">Search off</option>
@@ -1035,17 +1062,17 @@ export function ChatPage({
                     <button
                       type="button"
                       onClick={() => setConfigDrawerOpen(true)}
-                      className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-elevated)] px-2.5 py-0.5 text-[10.5px] font-mono text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--accent)] cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-elevated)] px-2 py-0.5 text-[10px] font-mono text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--accent)] cursor-pointer whitespace-nowrap"
                     >
-                      <SlidersHorizontal className="h-3 w-3 text-[var(--accent)]" />
+                      <SlidersHorizontal className="h-2.5 w-2.5 text-[var(--accent)]" />
                       <span className="capitalize">{params.preset}</span>
                       <span className="text-[var(--text-muted)]">· {params.max_new_tokens}t</span>
                     </button>
                     <span
                       title="Estimated text tokens before formatting and history trimming"
-                      className="hidden sm:inline font-mono text-[10px] tabular-nums text-[var(--text-muted)]"
+                      className="hidden sm:inline font-mono text-[9.5px] tabular-nums text-[var(--text-muted)] whitespace-nowrap"
                     >
-                      ~{formatNumber(contextEstimate)}/{inputLabel} tok
+                      ~{formatNumber(contextEstimate)}/{inputLabel}
                     </span>
                     {input && !streamingMsgId && (
                       <button
@@ -1057,40 +1084,20 @@ export function ChatPage({
                         }}
                         className="rounded p-0.5 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Trash2 className="h-3 w-3" />
                       </button>
                     )}
                   </div>
 
-                  {/* Live high-amplitude cyan->violet spectrum waveform */}
-                  <div className="hidden md:flex flex-1 justify-center px-2 min-w-[140px]">
+                  {/* Waveform fits neatly in remaining space */}
+                  <div className="hidden md:flex min-w-0 flex-1 justify-end overflow-hidden">
                     <SynapseWaveform
                       activity={backdropActivity}
                       speedMultiplier={speedMultiplier}
                       reducedMotion={settings.reducedMotion}
+                      className="h-[22px] max-w-[260px]"
                     />
                   </div>
-
-                  {streamingMsgId ? (
-                    <Button
-                      variant="destructive"
-                      size="sm"
-                      onClick={stopGeneration}
-                      leftIcon={<Square className="h-3.5 w-3.5 fill-current" />}
-                    >
-                      Stop (Esc)
-                    </Button>
-                  ) : (
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      disabled={!input.trim() || overCharLimit}
-                      onClick={() => void runPrompt(input)}
-                      rightIcon={<ArrowUp className="h-3.5 w-3.5" />}
-                    >
-                      Transmit
-                    </Button>
-                  )}
                 </div>
               </div>
 
@@ -1104,7 +1111,7 @@ export function ChatPage({
                   step={16}
                   displayValue={String(params.max_new_tokens)}
                   tone="cyan"
-                  size={52}
+                  size={48}
                   onChange={(v) => setParams((p) => ({ ...p, max_new_tokens: Math.max(1, Math.min(MAX_OUTPUT_TOKENS, Math.round(v))) }))}
                   onReset={() => setParams((p) => ({ ...p, max_new_tokens: DEFAULT_OUTPUT_TOKENS }))}
                 />
@@ -1116,7 +1123,7 @@ export function ChatPage({
                   step={0.1}
                   displayValue={`${speedMultiplier.toFixed(1)}×`}
                   tone="violet"
-                  size={52}
+                  size={48}
                   onChange={(v) => onChangeSpeed?.(Number(v.toFixed(1)))}
                   onReset={() => onChangeSpeed?.(1)}
                 />
@@ -1129,7 +1136,7 @@ export function ChatPage({
                     title="Click to randomize seed · Double-click to clear"
                     onClick={() => setParams((p) => ({ ...p, seed: Math.floor(Math.random() * 10000) }))}
                     onDoubleClick={() => setParams((p) => ({ ...p, seed: null }))}
-                    className="flex h-[52px] w-[52px] flex-col items-center justify-center rounded-full border border-[var(--border-amber)] bg-[var(--code-bg)] text-[var(--accent-amber)] hover:shadow-[var(--glow-amber)] transition-shadow cursor-pointer"
+                    className="flex h-[48px] w-[48px] flex-col items-center justify-center rounded-full border border-[var(--border-amber)] bg-[var(--code-bg)] text-[var(--accent-amber)] hover:shadow-[var(--glow-amber)] transition-shadow cursor-pointer"
                   >
                     <Dice5 className="h-3.5 w-3.5 mb-0.5" />
                     <span className="font-mono text-[9px] font-semibold tabular-nums leading-none">
