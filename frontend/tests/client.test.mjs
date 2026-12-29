@@ -8,6 +8,7 @@ const vite = await createServer({
   optimizeDeps: { noDiscovery: true },
 });
 after(() => vite.close());
+const execution = await vite.ssrLoadModule('/src/api/execution.ts');
 const client = await vite.ssrLoadModule('/src/api/inferaClient.ts');
 const rag = await vite.ssrLoadModule('/src/api/retrieval.ts');
 const { decideSearch } = await vite.ssrLoadModule('/src/api/searchDecision.ts');
@@ -631,4 +632,27 @@ test('RotaryDial clamps across bottom deadzone without ever wrapping 0 <-> 1', a
   assert.equal(computeSafeDialRatio(0, -20, 0.3, false), 0.5);
   // Direct click inside center deadzone returns null (switches to vertical drag)
   assert.equal(computeSafeDialRatio(1, 1, 0.5, true), null);
+});
+
+test('execution trace separates retrieval from waiting and records only the first token transition', () => {
+  let clock = 10;
+  const changes = [];
+  const step = execution.startExecution((trace, activity) => changes.push({ trace, activity }), () => clock++);
+  for (const phase of ['web', 'evidence', 'sending', 'waiting', 'decoding', 'decoding', 'done', 'error']) step(phase);
+  assert.deepEqual(changes.map(c => c.activity), ['waiting','retrieving','waiting','waiting','waiting','decoding','idle']);
+  assert.equal(changes[0].trace.events.length, 1);
+  assert.equal(changes.at(-1).trace.events.at(-1).ms, 7);
+  assert.equal(execution.evidenceSummary([{ evidence: 'page' }], 'web'), '1 page');
+  assert.equal(execution.evidenceSummary([{}, {}], 'web'), '2 snippets');
+  assert.equal(execution.evidenceSummary([{}], 'wikipedia'), '1 article');
+});
+
+test('replay never claims inference and terminal events ignore late callbacks', () => {
+  for (const terminal of ['stopped', 'error', 'done']) {
+    let latest;
+    const step = execution.startExecution(trace => { latest = trace; });
+    for (const phase of ['replay','waiting','decoding',terminal,'done','web']) step(phase);
+    assert.deepEqual(latest.events.map(e => e.stage), ['routing', 'replay', terminal]);
+    assert.ok(latest.replay);
+  }
 });
