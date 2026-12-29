@@ -11,6 +11,7 @@ after(() => vite.close());
 const client = await vite.ssrLoadModule('/src/api/inferaClient.ts');
 const rag = await vite.ssrLoadModule('/src/api/retrieval.ts');
 const { decideSearch } = await vite.ssrLoadModule('/src/api/searchDecision.ts');
+const { decideTurn } = await vite.ssrLoadModule('/src/api/followUp.ts');
 const limits = await vite.ssrLoadModule('/src/api/contextLimits.ts');
 const params = { temperature: 0, top_p: 1, max_new_tokens: 12, seed: null };
 
@@ -509,5 +510,88 @@ test('Auto stops on free limits and cancellation without a second search', async
   await assert.rejects(run(), /Free web search limit/);
   controller.abort();
   await assert.rejects(run(), { name: 'AbortError' });
+  assert.equal(request.mock.callCount(), 1);
+});
+
+function exchange(content, patch = {}) {
+  return [{ role: 'user', content }, {
+    role: 'assistant', status: 'completed', stats: { source: 'live-browser' },
+    content: 'Never put this generated sentence in a search.', ...patch,
+  }];
+}
+
+test('follow-ups reuse a short subject and update places across questions', () => {
+  const paris = exchange('What is the weather in Paris today?', { searchMode: 'web' });
+  assert.equal(decideTurn('auto', 'What about tomorrow?', paris).contextualQuery, 'weather in Paris tomorrow?');
+  const london = [...paris, ...exchange('What about London?', { searchMode: 'web' })];
+  assert.equal(decideTurn('auto', 'What about London?', paris).contextualQuery, 'weather in London');
+  assert.equal(decideTurn('auto', 'And tomorrow?', london).contextualQuery, 'weather in London tomorrow?');
+  assert.equal(decideTurn('auto', 'And tomorrow?', london, 2).contextualQuery, 'weather in Paris tomorrow?');
+  assert.equal(decideTurn('auto', 'Explain it more simply', london).mode, undefined);
+  assert.equal(decideTurn('auto', 'What is the latest Python release?', london).contextualQuery, undefined);
+});
+
+test('Auto can start a fresh lookup about a previously unsearched subject', () => {
+  const founder = decideTurn('auto', 'Who founded it?', exchange('Tell me about Microsoft'));
+  assert.equal(founder.contextualQuery, 'Who founded Microsoft?');
+  const chat = exchange('Tell me about the Pixel 9');
+  const answer = decideTurn('auto', 'How much does it cost?', chat);
+  assert.equal(answer.mode, 'web');
+  assert.match(answer.contextualQuery, /Pixel 9/);
+  assert.doesNotMatch(answer.contextualQuery, /generated/);
+  assert.equal(decideTurn('off', 'How much does it cost?', chat).mode, undefined);
+  assert.equal(decideTurn('wikipedia', 'What is its history?', chat).mode, 'wikipedia');
+  assert.equal(decideTurn('auto', 'Explain it more simply', chat).mode, undefined);
+  assert.equal(decideTurn('auto', 'How much does it cost?', []).contextualQuery, undefined);
+});
+
+test('context boundaries exclude private, disabled, incomplete, old and unrelated turns', () => {
+  const previous = exchange('Tell me about Saturn', { searchMode: 'web' });
+  for (const barrier of [
+    exchange('My email is a@b.test'), exchange('Do not search for this project'),
+    exchange('Venus', { searchDisabled: true }), exchange('Mars', { status: 'error' }),
+    exchange('Earth', { stats: { source: 'replay' } }), exchange('My account number is 123456789'),
+    Array.from({ length: 4 }, () => exchange('Explain it again')).flat(),
+  ]) assert.equal(decideTurn('auto', 'What is its latest news?', [...previous, ...barrier]).contextualQuery, undefined);
+  assert.equal(decideTurn('auto', 'Without searching, explain its price', previous).mode, undefined);
+  assert.equal(decideTurn('auto', 'What about my email a@b.test?', previous).mode, undefined);
+  const switched = [...previous, ...exchange('Tell me about Jupiter')];
+  assert.equal(decideTurn('auto', 'Sources?', switched).contextualQuery, 'Jupiter');
+  assert.equal(decideTurn('auto', 'Can you give me sources for that?', switched).contextualQuery, 'Jupiter');
+});
+
+test('follow-up lookup sends only the preview query and keeps original history and citations', async t => {
+  const chat = exchange('Tell me about the Pixel 9');
+  const question = 'How much does it cost?';
+  const { mode, contextualQuery } = decideTurn('auto', question, chat);
+  assert.equal(contextualQuery, 'price of Pixel 9');
+  const request = t.mock.method(globalThis, 'fetch', async (url, init) => {
+    assert.equal(url, '/api/retrieve');
+    assert.deepEqual(JSON.parse(init.body), { mode: 'web', question: contextualQuery, readPages: true });
+    return Response.json({ sources: [{ ...webSource, evidence: 'page' }] });
+  });
+  const { prompt, sources } = await rag.prepareQuestion(question, new AbortController().signal, mode, contextualQuery);
+  assert.equal(request.mock.callCount(), 1);
+  assert.ok(prompt.includes(contextualQuery));
+  assert.ok(prompt.endsWith(question));
+  assert.deepEqual(client.chatHistory(chat), [{ user: chat[0].content, assistant: chat[1].content }]);
+  assert.equal(rag.citationParts('Price [1]', sources, mode)[1].link.href, webSource.url);
+});
+
+test('follow-up explanations do not use retrieval and Wikipedia keeps its own endpoint mode', async t => {
+  const chat = exchange('Explain solar eclipses', { searchMode: 'web' });
+  const request = t.mock.method(globalThis, 'fetch', async (_, init) => {
+    assert.equal(JSON.parse(init.body).question.includes('solar eclipses'), true);
+    assert.equal(JSON.parse(init.body).mode, undefined);
+    return Response.json({ sources: [passage] });
+  });
+  const prepare = async (text, preference) => {
+    const route = decideTurn(preference, text, chat);
+    return rag.prepareQuestion(text, new AbortController().signal, route.mode, route.contextualQuery);
+  };
+  assert.equal((await prepare('Explain it more simply', 'auto')).sources, undefined);
+  assert.equal((await prepare('Sources?', 'off')).sources, undefined);
+  assert.equal(request.mock.callCount(), 0);
+  assert.equal((await prepare('Sources?', 'wikipedia')).sources[0].id, passage.id);
   assert.equal(request.mock.callCount(), 1);
 });

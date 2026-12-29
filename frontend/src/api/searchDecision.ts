@@ -4,6 +4,8 @@ export type SearchPreference = 'auto' | 'off' | SearchMode;
 export interface SearchDecision {
   mode?: SearchMode;
   reason: string;
+  contextualQuery?: string;
+  allowContext?: boolean;
 }
 
 // Pure and per-turn. Draft previews must never transmit text or consume quota.
@@ -45,5 +47,5 @@ export function decideSearch(preference: SearchPreference, input: string): Searc
       /\b(?:new releases?|what(?:'s| is) new (?:in|with)|who (?:runs|owns)|(?:is|are) .+ still (?:available|open|supported))\b/.test(text)) {
     return { mode: 'web', reason: 'Information that can change' };
   }
-  return { reason: 'No web lookup needed' };
+  return { reason: 'No web lookup needed', allowContext: true };
 }

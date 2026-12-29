@@ -66,6 +66,8 @@ export type MessageStatus =
   | 'disconnected';
 
 export interface ChatMessage {
+  contextualQuery?: string;
+  searchDisabled?: boolean;
   autoSearchReason?: string;
   searchMode?: import('../api/retrieval').SearchMode;
   sources?: import('../api/retrieval').Passage[];

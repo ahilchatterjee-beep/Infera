@@ -57,7 +57,7 @@ export async function retrieve(question: string, signal: AbortSignal, mode: Sear
   return sources;
 }
 
-export function groundedPrompt(question: string, sources: Passage[]) {
+export function groundedPrompt(question: string, sources: Passage[], contextualQuery?: string) {
   const evidence = sources.map(({ title, excerpt, evidence }, i) =>
     `[${i + 1}] ${JSON.stringify({ title, evidence, excerpt })}`).join('\n');
   return [
@@ -66,13 +66,14 @@ export function groundedPrompt(question: string, sources: Passage[]) {
     'Answer in plain text in your own words. Include relevant details supported by the extracts. Cite the relevant number like [1] after each fact.',
     'Use only these sources. If they disagree, explain the difference. Never claim to have read more than these extracts.',
     'If the answer is missing, say the extracts do not answer the question. Do not invent links.',
+    ...(contextualQuery ? ['Topic hint for this follow-up (not evidence): ' + JSON.stringify(contextualQuery)] : []),
     'Question: ' + question,
   ].join('\n');
 }
 
-export async function prepareQuestion(question: string, signal: AbortSignal, mode?: SearchMode) {
+export async function prepareQuestion(question: string, signal: AbortSignal, mode?: SearchMode, contextualQuery?: string) {
   signal.throwIfAborted();
   if (!mode) return { prompt: question, sources: undefined };
-  const sources = await retrieve(question, signal, mode);
-  return { prompt: groundedPrompt(question, sources), sources };
+  const sources = await retrieve(contextualQuery ?? question, signal, mode);
+  return { prompt: groundedPrompt(question, sources, contextualQuery), sources };
 }
