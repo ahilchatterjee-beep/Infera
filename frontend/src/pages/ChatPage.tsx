@@ -220,7 +220,8 @@ export function ChatPage() {
   const { pushToast } = useToast();
 
   const [input, setInput] = useState(activeConversation?.draft ?? '');
-  const preference = spaceMode ? settings.searchPreference : 'off';
+  const searchAvailable = spaceMode || !publicOrigin;
+  const preference = searchAvailable ? settings.searchPreference : 'off';
   const preview = useMemo(() => decideTurn(preference, input, activeConversation?.messages ?? []),
     [preference, input, activeConversation?.messages]);
   const [streamingMsgId, setStreamingMsgId] = useState<string | null>(null);
@@ -432,7 +433,8 @@ export function ChatPage() {
     if (isLive) {
       let prepared;
       try {
-        prepared = await prepareQuestion(trimmed, controller.signal, decision.mode, decision.contextualQuery);
+        prepared = await prepareQuestion(trimmed, controller.signal, decision.mode, decision.contextualQuery,
+          spaceMode ? '/api' : apiBase);
       } catch (error) {
         if (!controller.signal.aborted) callbacks.onError(
           error instanceof SearchError ? error.message : 'Search failed. Please retry.');
@@ -442,6 +444,7 @@ export function ChatPage() {
       if (prepared.sources) updateMessage(convId, asstId, { sources: prepared.sources });
       await streamGenerate(apiBase, prepared.prompt, params, controller.signal, callbacks, history);
     } else {
+      updateMessage(convId, asstId, { searchMode: undefined, contextualQuery: undefined, autoSearchReason: undefined });
       await streamRecordedReplay(trimmed, controller.signal, callbacks);
     }
   };
@@ -880,7 +883,7 @@ export function ChatPage() {
             />
             <div className="flex flex-wrap items-center justify-between gap-2 px-3 pb-2.5">
               <div className="flex flex-wrap items-center gap-1.5">
-                {spaceMode && (
+                {searchAvailable && (
                   <select aria-label="Search source" disabled={!!streamingMsgId} value={preference}
                     onChange={e => updateSettings({ searchPreference: e.target.value as SearchPreference })}
                     className="cursor-pointer rounded-full border border-[var(--border)] bg-[var(--surface-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-primary)]">
@@ -954,8 +957,9 @@ export function ChatPage() {
                 Follow-up query · {preview.contextualQuery}
               </span>
             )}
-            {preview.mode === 'web' && 'Vercel sends the search query (500 characters max) to Hydrafetch and requests up to two pages. Shared free limits apply. '}
-            {preview.mode === 'wikipedia' && 'Vercel sends search keywords to English Wikipedia. '}
+            {preview.mode === 'web' && 'The search query (500 characters max) goes to Hydrafetch to search and read up to two pages. Free limits apply. '}
+            {preview.mode === 'wikipedia' && 'Search keywords go to English Wikipedia. '}
+            {!publicOrigin && (preference === 'off' ? 'Search off · No external lookup. ' : 'Local inference · Select Search off to keep questions out of online search. ')}
             {spaceMode ? 'Free ZeroGPU · Prompts and recent turns go to Hugging Face. Avoid sensitive information. Queues and daily limits apply. ' : publicOrigin && 'Public demo · Prompts and recent turns go to a shared server. Avoid sensitive information. '}
             {connectionStatus === 'connected'
               ? contextEstimate >= INPUT_TOKENS && historyEstimate > 0

@@ -58,19 +58,22 @@ POST JSON `{"question":"Who designed the Eiffel Tower?"}` to `/api/retrieve`
 on a preview to check English Wikipedia retrieval. Only search keywords
 go to Wikipedia. The function keeps no index and uses no API key.
 
-Hosted Chat defaults to **Auto**. English rules in the hosted browser app
+Local and ZeroGPU Chat default to **Auto**. English rules in the browser
 preview whether the draft needs web search. The decision uses no GPU, network
 request or paid API. Sending a question about changing facts, recent
 events or requested sources can send a search query to Hydrafetch. Ordinary
 chat and writing tasks generally go straight to Qwen2. The rules can miss
 intent or private content. Avoid sensitive inputs. **Search off** disables
 retrieval, while **Web search** and **Wikipedia** force the selected source.
-All modes still send the prompt and recent history to the Space.
+Generation uses the selected inference backend. The local build runs Qwen2
+on your server. Only the ZeroGPU build sends chat history to the Space.
 
 The selection is saved with other settings when local history is enabled.
 Edits, Retry and Regenerate use the current selection and submitted question.
 Each Auto reply records its decision. A failed search shows an error so you
-can retry or change modes. Local FastAPI and replay builds do not use Auto.
+can retry or change modes. Recorded replay skips retrieval.
+FastAPI serves the same reader on `/api/retrieve` and `/retrieve` (Vite proxy).
+Node.js must be available to the server. Search off requires no reader.
 For a follow-up, the app can reuse short topic terms from up to four recent
 completed exchanges in this chat. For example, after “Tell me about Microsoft”,
 “Who founded it?” can search for “Who founded Microsoft?”. The preview
@@ -96,7 +99,8 @@ Wikipedia still supplies article introductions. Sourced answers use plain text w
 numbered references mapped to that turn's retrieved URLs. Expand the results
 to see the titles, domains and excerpts. Matching a number to a link cannot
 verify a claim. Check the source before relying on it. Search errors and
-empty results stop generation. Use a Vercel preview for live retrieval.
+empty results stop generation. Test retrieval in the combined local app,
+through Vite with FastAPI running, or on a Vercel preview.
 
 The browser talks directly to the public [Infera Space](https://huggingface.co/spaces/Ahilgotlost/Infera).
 Generation uses no API keys or paid inference APIs. Requests
