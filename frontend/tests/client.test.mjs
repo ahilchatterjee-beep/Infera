@@ -9,6 +9,7 @@ const vite = await createServer({
 });
 after(() => vite.close());
 const client = await vite.ssrLoadModule('/src/api/inferaClient.ts');
+const rag = await vite.ssrLoadModule('/src/api/retrieval.ts');
 const limits = await vite.ssrLoadModule('/src/api/contextLimits.ts');
 const params = { temperature: 0, top_p: 1, max_new_tokens: 12, seed: null };
 
@@ -269,4 +270,44 @@ test('empty results and upstream failures are distinct', async t => {
   assert.deepEqual((await lookup('Unknown')).body.sources, []);
   request.mock.mockImplementation(async () => { throw new Error('internal'); });
   assert.equal((await lookup('Unavailable')).code, 503);
+});
+
+const passage = { id: 9232, title: 'Eiffel Tower', excerpt: 'Built from 1887 to 1889.' };
+test('grounding shares only the current question and numbers the supplied evidence', async t => {
+  const question = 'When was the Eiffel Tower built?';
+  const signal = new AbortController().signal;
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    assert.equal(url, '/api/retrieve');
+    assert.deepEqual(JSON.parse(init.body), { question });
+    assert.equal(init.signal, signal);
+    return Response.json({ sources: [passage] });
+  });
+  const prompt = rag.groundedPrompt(question, await rag.retrieve(question, signal));
+  assert.match(prompt, /\[1\].*1887 to 1889/);
+  assert.ok(prompt.endsWith(question));
+});
+
+test('grounding stops on missing, invalid, unavailable or cancelled evidence', async t => {
+  const controller = new AbortController();
+  const lookup = () => rag.retrieve('Eiffel Tower', controller.signal);
+  const mock = t.mock.method(globalThis, 'fetch', async () => Response.json({ sources: [] }));
+  await assert.rejects(lookup(), /No Wikipedia/);
+  mock.mock.mockImplementation(async () => Response.json({ sources: [{ ...passage, id: 'fake' }] }));
+  await assert.rejects(lookup(), /Invalid Wikipedia/);
+  mock.mock.mockImplementation(async () => new Response('', { status: 503 }));
+  await assert.rejects(lookup(), /unavailable/);
+  mock.mock.mockImplementation(async () => Response.json({ sources: [passage] }));
+  controller.abort();
+  await assert.rejects(lookup(), { name: 'AbortError' });
+});
+
+test('live Qwen2 uses the preview evidence and cites the source', { skip: !process.env.INFERA_RAG_SAMPLE }, async () => {
+  const sources = JSON.parse(process.env.INFERA_RAG_SAMPLE);
+  const prompt = rag.groundedPrompt('When was the Eiffel Tower built?', sources);
+  const reply = await generate(base, [], prompt, { ...params, max_new_tokens: 96 });
+  assert.deepEqual(reply.errors, []);
+  const answer = reply.results[0].text;
+  console.log(answer);
+  assert.match(answer, /1889/);
+  assert.match(answer, /\[1\]/);
 });

@@ -66,6 +66,8 @@ export type MessageStatus =
   | 'disconnected';
 
 export interface ChatMessage {
+  wikipedia?: boolean;
+  sources?: import('../api/retrieval').Passage[];
   id: string;
   role: 'user' | 'assistant';
   content: string;

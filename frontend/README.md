@@ -58,6 +58,14 @@ POST JSON `{"question":"Who designed the Eiffel Tower?"}` to `/api/retrieve`
 on a preview to check English Wikipedia retrieval. Only search keywords
 go to Wikipedia. The function keeps no index and uses no API key.
 
+In hosted Chat, turn **Wikipedia** on before sending a short question.
+It starts off. Retry and Regenerate use the current switch setting.
+Name the subject in each question because search receives no previous turns.
+The browser sends up to three article introductions with the question to
+Qwen2. Expand Wikipedia sources to compare the answer with the excerpts.
+The model can misread evidence or omit citations. Search failures stop
+generation. This feature requires the Vercel function and free quotas.
+
 The browser talks directly to the public [Infera Space](https://huggingface.co/spaces/Ahilgotlost/Infera).
 Generation uses no API keys or paid inference APIs. Requests
 are anonymous and subject to ZeroGPU capacity and daily quota. Recent
