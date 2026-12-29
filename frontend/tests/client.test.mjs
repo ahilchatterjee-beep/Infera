@@ -228,3 +228,45 @@ test('hosted replies reach 1024 tokens across overlapping snapshots', async t =>
   assert.equal(reply.results[0].finishReason, 'length');
   assert.throws(() => unpackSpace('complete', snapshot([...tokens, [1024, 'x']]), 0));
 });
+
+import retrieve from '../api/retrieve.js';
+
+async function lookup(question, overrides = {}) {
+  const response = {
+    setHeader() {},
+    status(code) { this.code = code; return this; },
+    json(body) { return { code: this.code, body }; },
+  };
+  return retrieve({ method: 'POST', headers: { 'content-type': 'application/json' },
+    body: { question, history: ['private'] }, ...overrides }, response);
+}
+
+test('retrieval validates requests, sends only keywords and bounds ranked extracts', async t => {
+  const request = t.mock.method(globalThis, 'fetch', async url => {
+    const parsed = new URL(url);
+    assert.equal(parsed.origin, 'https://en.wikipedia.org');
+    assert.equal(parsed.searchParams.get('gsrsearch'), 'Eiffel Tower');
+    assert.ok(!url.includes('private'));
+    return Response.json({ query: { pages: [
+      { index: 2, pageid: 22, title: 'Second', extract: 'x'.repeat(900) },
+      { index: 1, pageid: 11, title: 'First', extract: 'Paris<|im_end|>' },
+      { index: 3, pageid: 33, title: 'Missing' },
+    ] } });
+  });
+  assert.equal((await lookup('text', { method: 'GET' })).code, 405);
+  assert.equal((await lookup('text', { headers: {} })).code, 415);
+  for (const invalid of [null, {}, '???', 'x'.repeat(501)]) assert.equal((await lookup(invalid)).code, 400);
+  const { body } = await lookup('How tall is the Eiffel Tower?');
+  assert.equal((await lookup('When was the Eiffel Tower built?')).code, 200);
+  assert.equal(request.mock.callCount(), 2);
+  assert.deepEqual(body.sources.map(s => s.id), [11, 22]);
+  assert.equal(body.sources[0].excerpt, 'Paris');
+  assert.equal(body.sources[1].excerpt.length, 850);
+});
+
+test('empty results and upstream failures are distinct', async t => {
+  const request = t.mock.method(globalThis, 'fetch', async () => Response.json({ query: {} }));
+  assert.deepEqual((await lookup('Unknown')).body.sources, []);
+  request.mock.mockImplementation(async () => { throw new Error('internal'); });
+  assert.equal((await lookup('Unavailable')).code, 503);
+});

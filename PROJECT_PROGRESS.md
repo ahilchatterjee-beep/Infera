@@ -1,5 +1,11 @@
 # Mini LLM inference server
 
+## Layer 44 — Cloud retrieval
+
+[#103](https://github.com/ahilchatterjee-beep/Infera/issues/103) on
+feature/44-cloud-retrieval adds a Vercel function for up to three ranked
+English Wikipedia introductions. No local dataset or search key is required.
+
 ## Layer 43 — Hosted response controls
 
 [#100](https://github.com/ahilchatterjee-beep/LLM/issues/100) on

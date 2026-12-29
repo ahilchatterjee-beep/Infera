@@ -51,15 +51,15 @@ The local FastAPI server has **no authentication and no TLS**. Keep `backendUrl`
 
 ## Vercel Hobby and ZeroGPU
 
-Run `npm ci` and `npm run build:vercel` from this directory. Publish
-only the contents of `dist-vercel` as a static Vercel project, without
-a build command or framework preset. Keep project linkage outside
-the build output because Vite empties the output directory. To update
-production, copy the assets and index into the linked staging directory
-and run `vercel deploy --prod` there. GitHub merges alone do not deploy.
+Use the linked Vercel Hobby project with root `frontend`, build command
+`npm run build:vercel`, output `dist-vercel` and production branch `main`.
+Keep `api/` alongside the build sources. A static-only upload omits retrieval.
+POST JSON `{"question":"Who designed the Eiffel Tower?"}` to `/api/retrieve`
+on a preview to check English Wikipedia retrieval. Only search keywords
+go to Wikipedia. The function keeps no index and uses no API key.
 
 The browser talks directly to the public [Infera Space](https://huggingface.co/spaces/Ahilgotlost/Infera).
-There are no tokens, server functions or paid inference APIs. Requests
+Generation uses no API keys or paid inference APIs. Requests
 are anonymous and subject to ZeroGPU capacity and daily quota. Recent
 completed turns go to the Space with each prompt. Replies are capped
 at 1,024 tokens with a 128-token default. The 60-second GPU budget can
