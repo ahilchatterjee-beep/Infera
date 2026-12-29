@@ -45,7 +45,7 @@ export function SynapseWaveform({
 
     const draw = () => {
       const a = actRef.current;
-      const amp = a === 'decoding' ? 1.0 : a === 'prefill' ? 0.78 : a === 'error' ? 0.62 : 0.56;
+      const amp = a === 'retrieving' ? 0.87 : a === 'decoding' ? 1.0 : a === 'prefill' ? 0.78 : a === 'error' ? 0.62 : 0.56;
       const baseSpeed = a === 'decoding' ? 0.16 : a === 'prefill' ? 0.11 : 0.055;
       if (animate) t += baseSpeed * Math.max(0.2, spdRef.current);
 
