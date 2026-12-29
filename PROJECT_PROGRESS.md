@@ -1,5 +1,11 @@
 # Mini LLM inference server
 
+## Layer 52 — Follow-up search routing
+
+[#121](https://github.com/ahilchatterjee-beep/Infera/issues/121) on
+feature/52-follow-up-routing resolves short follow-ups from up to four
+recent exchanges in the active chat without a separate inference request.
+
 ## Layer 51 — Auto in hosted Chat
 
 [#117](https://github.com/ahilchatterjee-beep/Infera/issues/117) on
