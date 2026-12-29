@@ -532,6 +532,8 @@ test('follow-ups reuse a short subject and update places across questions', () =
 });
 
 test('Auto can start a fresh lookup about a previously unsearched subject', () => {
+  const founder = decideTurn('auto', 'Who founded it?', exchange('Tell me about Microsoft'));
+  assert.equal(founder.contextualQuery, 'Who founded Microsoft?');
   const chat = exchange('Tell me about the Pixel 9');
   const answer = decideTurn('auto', 'How much does it cost?', chat);
   assert.equal(answer.mode, 'web');
@@ -554,5 +556,42 @@ test('context boundaries exclude private, disabled, incomplete, old and unrelate
   assert.equal(decideTurn('auto', 'Without searching, explain its price', previous).mode, undefined);
   assert.equal(decideTurn('auto', 'What about my email a@b.test?', previous).mode, undefined);
   const switched = [...previous, ...exchange('Tell me about Jupiter')];
-  assert.equal(decideTurn('auto', 'Sources?', switched).contextualQuery, 'Jupiter Sources?');
+  assert.equal(decideTurn('auto', 'Sources?', switched).contextualQuery, 'Jupiter');
+  assert.equal(decideTurn('auto', 'Can you give me sources for that?', switched).contextualQuery, 'Jupiter');
+});
+
+test('follow-up lookup sends only the preview query and keeps original history and citations', async t => {
+  const chat = exchange('Tell me about the Pixel 9');
+  const question = 'How much does it cost?';
+  const { mode, contextualQuery } = decideTurn('auto', question, chat);
+  assert.equal(contextualQuery, 'price of Pixel 9');
+  const request = t.mock.method(globalThis, 'fetch', async (url, init) => {
+    assert.equal(url, '/api/retrieve');
+    assert.deepEqual(JSON.parse(init.body), { mode: 'web', question: contextualQuery, readPages: true });
+    return Response.json({ sources: [{ ...webSource, evidence: 'page' }] });
+  });
+  const { prompt, sources } = await rag.prepareQuestion(question, new AbortController().signal, mode, contextualQuery);
+  assert.equal(request.mock.callCount(), 1);
+  assert.ok(prompt.includes(contextualQuery));
+  assert.ok(prompt.endsWith(question));
+  assert.deepEqual(client.chatHistory(chat), [{ user: chat[0].content, assistant: chat[1].content }]);
+  assert.equal(rag.citationParts('Price [1]', sources, mode)[1].link.href, webSource.url);
+});
+
+test('follow-up explanations do not use retrieval and Wikipedia keeps its own endpoint mode', async t => {
+  const chat = exchange('Explain solar eclipses', { searchMode: 'web' });
+  const request = t.mock.method(globalThis, 'fetch', async (_, init) => {
+    assert.equal(JSON.parse(init.body).question.includes('solar eclipses'), true);
+    assert.equal(JSON.parse(init.body).mode, undefined);
+    return Response.json({ sources: [passage] });
+  });
+  const prepare = async (text, preference) => {
+    const route = decideTurn(preference, text, chat);
+    return rag.prepareQuestion(text, new AbortController().signal, route.mode, route.contextualQuery);
+  };
+  assert.equal((await prepare('Explain it more simply', 'auto')).sources, undefined);
+  assert.equal((await prepare('Sources?', 'off')).sources, undefined);
+  assert.equal(request.mock.callCount(), 0);
+  assert.equal((await prepare('Sources?', 'wikipedia')).sources[0].id, passage.id);
+  assert.equal(request.mock.callCount(), 1);
 });

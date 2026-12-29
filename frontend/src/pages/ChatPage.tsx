@@ -1,6 +1,7 @@
 import { spaceMode } from '../api/space';
 import { citationParts, prepareQuestion, SearchError, sourceLink, type SearchMode, type Passage } from '../api/retrieval';
-import { decideSearch, type SearchPreference } from '../api/searchDecision';
+import type { SearchPreference } from '../api/searchDecision';
+import { decideTurn } from '../api/followUp';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { INPUT_TOKENS, MESSAGE_CHARS, charLabel, inputLabel } from '../api/contextLimits';
 import ReactMarkdown from 'react-markdown';
@@ -220,7 +221,8 @@ export function ChatPage() {
 
   const [input, setInput] = useState(activeConversation?.draft ?? '');
   const preference = spaceMode ? settings.searchPreference : 'off';
-  const preview = useMemo(() => decideSearch(preference, input), [preference, input]);
+  const preview = useMemo(() => decideTurn(preference, input, activeConversation?.messages ?? []),
+    [preference, input, activeConversation?.messages]);
   const [streamingMsgId, setStreamingMsgId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [editingMsgId, setEditingMsgId] = useState<string | null>(null);
@@ -302,7 +304,7 @@ export function ChatPage() {
     const trimmed = promptText.trim();
     if (!trimmed || trimmed.length > MESSAGE_CHARS || streamingMsgId) return;
     // Edits, starter prompts and retries may differ from the current draft.
-    const decision = decideSearch(preference, trimmed);
+    const decision = decideTurn(preference, trimmed, messages, replaceAt);
 
     const convId = activeConversationId || createConversation();
     const history = chatHistory(messages, replaceAt);
@@ -324,6 +326,8 @@ export function ChatPage() {
       id: asstId,
       role: 'assistant',
       searchMode: decision.mode,
+      searchDisabled: preference === 'off',
+      contextualQuery: decision.contextualQuery,
       autoSearchReason: preference === 'auto' ? decision.reason : undefined,
       content: '',
       createdAt: new Date().toISOString(),
@@ -428,7 +432,7 @@ export function ChatPage() {
     if (isLive) {
       let prepared;
       try {
-        prepared = await prepareQuestion(trimmed, controller.signal, decision.mode);
+        prepared = await prepareQuestion(trimmed, controller.signal, decision.mode, decision.contextualQuery);
       } catch (error) {
         if (!controller.signal.aborted) callbacks.onError(
           error instanceof SearchError ? error.message : 'Search failed. Please retry.');
@@ -553,6 +557,7 @@ export function ChatPage() {
               {messages.map((msg, idx) => {
                 if (msg.role === 'user') {
                   const isEditing = editingMsgId === msg.id;
+                  const editQuery = isEditing && decideTurn(preference, editText, messages, idx).contextualQuery;
                   return (
                     <div key={msg.id} className="group flex flex-col items-end animate-infera-enter">
                       {isEditing ? (
@@ -563,6 +568,7 @@ export function ChatPage() {
                             rows={3}
                             className="w-full rounded-[8px] border border-[var(--border)] bg-[var(--surface)] p-2 text-sm text-[var(--text-primary)]"
                           />
+                          {editQuery && <p className="break-words text-xs text-[var(--text-secondary)]">Follow-up query · {editQuery}</p>}
                           <div className="flex justify-end gap-2">
                             <Button variant="ghost" size="xs" onClick={() => setEditingMsgId(null)}>Cancel</Button>
                             <Button
@@ -715,6 +721,9 @@ export function ChatPage() {
                         />
                       )}
 
+                      {msg.contextualQuery && (
+                        <p className="mt-2 break-words text-xs text-[var(--text-secondary)]">Follow-up query · {msg.contextualQuery}</p>
+                      )}
                       {msg.sources?.length ? (
                         <details className="mt-2 text-xs text-[var(--text-secondary)]">
                           <summary className="cursor-pointer">
@@ -937,11 +946,16 @@ export function ChatPage() {
             {preference === 'auto' && (
               <span role="status" className="block text-[11.5px] text-[var(--text-secondary)]">
                 {input.trim() ? `${preview.mode ? 'Will search the web' : 'No web search'} · ${preview.reason}`
-                  : 'Auto may send your question to Hydrafetch for current facts or sources.'}
+                  : 'Auto may search with topic words from recent questions in this chat.'}
               </span>
             )}
-            {preview.mode === 'web' && 'Vercel sends your question (500 characters max) to Hydrafetch and requests up to two pages. Shared free limits apply. '}
-            {preview.mode === 'wikipedia' && 'Name the topic in each question (500 characters max). Vercel sends keywords to English Wikipedia. '}
+            {preview.contextualQuery && (
+              <span role="status" className="block break-words text-xs text-[var(--text-primary)]">
+                Follow-up query · {preview.contextualQuery}
+              </span>
+            )}
+            {preview.mode === 'web' && 'Vercel sends the search query (500 characters max) to Hydrafetch and requests up to two pages. Shared free limits apply. '}
+            {preview.mode === 'wikipedia' && 'Vercel sends search keywords to English Wikipedia. '}
             {spaceMode ? 'Free ZeroGPU · Prompts and recent turns go to Hugging Face. Avoid sensitive information. Queues and daily limits apply. ' : publicOrigin && 'Public demo · Prompts and recent turns go to a shared server. Avoid sensitive information. '}
             {connectionStatus === 'connected'
               ? contextEstimate >= INPUT_TOKENS && historyEstimate > 0
