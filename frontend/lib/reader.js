@@ -1,7 +1,8 @@
 // Only the fixed reader service receives result URLs. Never fetch a result directly.
 const common = new Set('what when where who why how the are does did this that and for from with have can about tell please which was were'.split(' '));
 const terms = text => new Set((text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])
-  .filter(word => word.length > 1 && !common.has(word)));
+  .filter(word => word.length > 1 && !common.has(word))
+  .map(word => word.length > 4 ? word.replace(/([^s])s$/, '$1') : word));
 
 async function readContent(url) {
   const response = await fetch('https://r.hydrafetch.com/', {
@@ -34,6 +35,7 @@ async function readContent(url) {
 // Make compact passages before scoring so a match near the end can outrank the intro.
 export function passages(markdown, question) {
   const query = terms(question);
+  const causal = /\b(why|causes?|caused|happens?|occurs?)\b/i.test(question);
   const chunks = new Set();
   let current = '';
   for (const line of markdown.split('\n')) {
@@ -45,6 +47,10 @@ export function passages(markdown, question) {
     if (!clean) {
       if (current.length >= 300) { chunks.add(current); current = ''; }
       continue;
+    }
+    if (clean.length > 250 && current.length > 100) {
+      chunks.add(current);
+      current = '';
     }
     for (const word of clean.split(' ')) {
       if (word.length > 160) continue;
@@ -58,12 +64,15 @@ export function passages(markdown, question) {
   if (current) chunks.add(current);
   const ranked = [];
   for (const chunk of chunks) {
-    if (chunk.length < 70) continue;
+    if (chunk.length < 70 || /\b(suggested searches|back to search page|skip to (main )?content|accept all cookies|view all topics)\b/i.test(chunk)) continue;
     let score = 0;
     for (const word of terms(chunk)) if (query.has(word)) score++;
-    if (score) ranked.push({ chunk, score });
+    if (!score || (query.size >= 3 && score < 2)) continue;
+    if (chunk.length > 250 && !/[.!?。！？]/u.test(chunk)) continue;
+    if (causal && /\b(because|due to|caused by|(?:occurs?|happens?) when)\b/i.test(chunk)) score += 2;
+    ranked.push({ chunk, score });
   }
-  return ranked.sort((a,b) => b.score - a.score).slice(0, 2).map(item => item.chunk).join('\n\n');
+  return ranked.sort((a, b) => b.score - a.score).slice(0, 2).map(item => item.chunk).join('\n\n');
 }
 
 export async function readPages(sources, question) {

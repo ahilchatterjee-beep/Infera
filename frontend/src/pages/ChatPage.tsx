@@ -625,7 +625,7 @@ export function ChatPage() {
                       <div className="mb-1.5 flex flex-wrap items-center gap-2">
                         <span className="text-[13px] font-semibold text-[var(--text-primary)]">Infera</span>
                         <span className="font-mono text-[11px] text-[var(--text-muted)]">Qwen2-0.5B-Instruct</span>
-                        {msg.status === 'sending' && <Badge tone="info">{msg.searchMode && !msg.sources ? (msg.searchMode === 'web' ? 'Searching the web…' : 'Searching Wikipedia…') : 'Sending request…'}</Badge>}
+                        {msg.status === 'sending' && <Badge tone="info">{msg.searchMode && !msg.sources ? (msg.searchMode === 'web' ? 'Searching and reading pages…' : 'Searching Wikipedia…') : 'Sending request…'}</Badge>}
                         {msg.status === 'queued' && <Badge tone="warning">Waiting in queue…</Badge>}
                         {msg.status === 'prefill' && <Badge tone="accent">Processing prompt…</Badge>}
                         {msg.status === 'generating' && <Badge tone="teal" dot pulse>Generating</Badge>}
@@ -709,7 +709,11 @@ export function ChatPage() {
 
                       {msg.sources?.length ? (
                         <details className="mt-2 text-xs text-[var(--text-secondary)]">
-                          <summary className="cursor-pointer">Retrieved {msg.searchMode === 'web' ? 'web' : 'Wikipedia'} sources ({msg.sources.length}) · Check the answer</summary>
+                          <summary className="cursor-pointer">
+                            {msg.searchMode !== 'web' ? 'Wikipedia sources'
+                              : msg.sources.some(s => s.evidence === 'page') ? 'Webpage passages' : 'Search snippets only'}
+                            {' '}({msg.sources.length}) · Check the answer
+                          </summary>
                           {msg.sources.map((source, i) => {
                             const link = sourceLink(source, msg.searchMode ?? 'wikipedia');
                             return link && (
@@ -717,7 +721,7 @@ export function ChatPage() {
                               <a className="underline" href={link.href} target="_blank" rel="noopener noreferrer">
                                 [{i + 1}] {source.title} · {link.hostname}
                               </a>
-                              <p>{source.excerpt}</p>
+                              <p className="whitespace-pre-line">{source.excerpt}</p>
                             </div>
                             );
                           })}
@@ -921,7 +925,7 @@ export function ChatPage() {
           </div>
 
           <p className="text-center text-[10.5px] text-[var(--text-muted)]">
-            {searchMode === 'web' && 'Vercel sends your current question (500 characters max) to Hydrafetch. Shared free limits apply. '}
+            {searchMode === 'web' && 'Vercel sends your question (500 characters max) to Hydrafetch and requests up to two pages. Shared free limits apply. '}
             {searchMode === 'wikipedia' && 'Name the topic in each question (500 characters max). Vercel sends keywords to English Wikipedia. '}
             {spaceMode ? 'Free ZeroGPU · Prompts and recent turns go to Hugging Face. Avoid sensitive information. Queues and daily limits apply. ' : publicOrigin && 'Public demo · Prompts and recent turns go to a shared server. Avoid sensitive information. '}
             {connectionStatus === 'connected'
