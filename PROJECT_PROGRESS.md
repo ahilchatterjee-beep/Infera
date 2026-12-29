@@ -1,5 +1,11 @@
 # Mini LLM inference server
 
+## Layer 50 — Automatic search decisions
+
+[#116](https://github.com/ahilchatterjee-beep/Infera/issues/116) on
+feature/50-auto-search-routing adds a rule-based decision for each question.
+The decision uses no model call, network request or previous turns.
+
 ## Layer 49 — Webpage evidence in Chat
 
 [#113](https://github.com/ahilchatterjee-beep/Infera/issues/113) on

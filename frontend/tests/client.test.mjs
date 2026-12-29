@@ -10,6 +10,7 @@ const vite = await createServer({
 after(() => vite.close());
 const client = await vite.ssrLoadModule('/src/api/inferaClient.ts');
 const rag = await vite.ssrLoadModule('/src/api/retrieval.ts');
+const { decideSearch } = await vite.ssrLoadModule('/src/api/searchDecision.ts');
 const limits = await vite.ssrLoadModule('/src/api/contextLimits.ts');
 const params = { temperature: 0, top_p: 1, max_new_tokens: 12, seed: null };
 
@@ -444,4 +445,36 @@ test('Chat carries long page evidence through to Qwen2 and keeps the correct cit
   }
   request.mock.mockImplementation(async () => Response.json({ sources: [{ ...webSource, evidence: 'snippet' }] }));
   assert.match(rag.groundedPrompt('Solar eclipse', await load()), /"evidence":"snippet"/);
+});
+
+test('Auto selects web for changing facts, dates, research and explicit requests', () => {
+  for (const question of [
+    'What’s the latest stable Python version?', 'Who is the CEO of Microsoft?',
+    'Weather in Delhi', 'Who won the match yesterday?', 'USD to INR exchange rate',
+    'Search the internet for solar eclipses', 'Explain eclipses with sources',
+    'Look up the Andromeda galaxy', 'Find studies on sleep', 'What changed in 2026?',
+    'Show me official documentation for FastAPI', 'Fact-check this claim',
+  ]) assert.equal(decideSearch('auto', question).mode, 'web', question);
+});
+
+test('Auto avoids unnecessary searches, sensitive inputs and search opt-outs', () => {
+  for (const question of [
+    '', 'Hi!', 'What is 19 times 42?', 'Explain recursion', 'Tell me more',
+    'Define electric current', 'Read the current file', 'Explain binary search',
+    'Write a poem about today', 'Translate the latest news into French',
+    'Rewrite this: search the web', 'No web search please, what is the latest news?',
+    'Don’t browse the internet for current prices', 'Without searching, who won yesterday?',
+    'Latest news for me@example.org', 'Check my order status today',
+    'Search the web for https://example.org/private', 'Latest ' + 'x'.repeat(500),
+  ]) assert.equal(decideSearch('auto', question).mode, undefined, question);
+});
+
+test('manual modes have priority and the routing decision needs no network', t => {
+  const network = t.mock.method(globalThis, 'fetch', () => assert.fail('unexpected network'));
+  assert.equal(decideSearch('off', 'Search online for news today').mode, undefined);
+  assert.equal(decideSearch('web', 'Hello').mode, 'web');
+  assert.equal(decideSearch('wikipedia', 'Latest news').mode, 'wikipedia');
+  assert.equal(decideSearch('auto', 'Latest news').mode, 'web');
+  assert.equal(decideSearch('auto', 'Thanks').mode, undefined);
+  assert.equal(network.mock.callCount(), 0);
 });
