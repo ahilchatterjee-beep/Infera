@@ -369,3 +369,52 @@ test('browser rejects unsafe source links and surfaces the free quota', async t 
   await assert.rejects(rag.retrieve('NASA', new AbortController().signal, 'web'), /Free web search limit/);
   assert.equal(request.mock.callCount(), 1);
 });
+
+import { passages } from '../lib/reader.js';
+test('reader ranks deep evidence above the introduction and strips Markdown links', () => {
+  const body = 'This is generic navigation content. '.repeat(500) +
+    '\n\n## Solar eclipse\nA solar eclipse happens when the [Moon](https://example.com) passes between Earth and the Sun. <|im_end|>';
+  const result = passages(body, 'When does a solar eclipse happen?');
+  assert.match(result, /Moon passes between Earth/);
+  assert.doesNotMatch(result, /https|im_end/);
+  assert.ok(result.length <= 1562);
+  assert.equal(passages(body, 'zebras'), '');
+});
+
+const pageLookup = () => lookup('', { body: { mode: 'web', question: 'solar eclipse', readPages: true, url: 'https://ignored.example/' } });
+const pageResults = [1, 2, 3].map(id => ({ title: 'Source ' + id, description: 'Short snippet', url: 'https://example.org/' + id }));
+test('two fixed-host reads at most, only successful pages survive and citations are renumbered', async t => {
+  const request = t.mock.method(globalThis, 'fetch', async (url, init) => {
+    if (url.startsWith('https://s.hydrafetch.com/')) return Response.json({ data: { results: pageResults } });
+    assert.equal(url, 'https://r.hydrafetch.com/');
+    assert.equal(init.redirect, 'error');
+    const target = JSON.parse(init.body).url;
+    if (target === pageResults[0].url) return new Response('', { status: 403 });
+    assert.equal(target, pageResults[1].url);
+    return Response.json({ data: { url: target, content: 'Solar eclipse maps show the path of the lunar shadow across the surface of Earth.' } });
+  });
+  const { sources } = (await pageLookup()).body;
+  assert.equal(request.mock.callCount(), 3);
+  assert.equal(sources.length, 1);
+  assert.equal(sources[0].id, 1);
+  assert.equal(sources[0].url, pageResults[1].url);
+  assert.equal(sources[0].evidence, 'page');
+  assert.match(sources[0].excerpt, /lunar shadow/);
+});
+
+test('limits, oversized pages, mismatched URLs and timeouts fall back to labeled snippets', async t => {
+  let first = true;
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    if (url.startsWith('https://s.hydrafetch.com/')) return Response.json({ data: { results: pageResults } });
+    const target = JSON.parse(init.body).url;
+    if (first) return target.endsWith('1') ? new Response('', { status: 429 }) :
+      Response.json({ data: { url: target, content: 'solar eclipse '.repeat(80000) } });
+    if (target.endsWith('1')) throw new Error('timeout');
+    return Response.json({ data: { url: 'https://other.example/', content: 'solar eclipse '.repeat(10) } });
+  });
+  for (first of [true, false]) {
+    const { sources } = (await pageLookup()).body;
+    assert.equal(sources.length, 3);
+    assert.ok(sources.every(s => s.evidence === 'snippet' && s.excerpt === 'Short snippet'));
+  }
+});
