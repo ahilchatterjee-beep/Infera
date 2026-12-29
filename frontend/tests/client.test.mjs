@@ -595,3 +595,22 @@ test('follow-up explanations do not use retrieval and Wikipedia keeps its own en
   assert.equal((await prepare('Sources?', 'wikipedia')).sources[0].id, passage.id);
   assert.equal(request.mock.callCount(), 1);
 });
+
+test('local Chat uses its selected FastAPI origin for contextual RAG and skips search offline', async t => {
+  const root = client.resolveApiBase('http://127.0.0.1:8001/', false, '');
+  const history = exchange('Tell me about Microsoft');
+  const question = 'Who founded it?';
+  const request = t.mock.method(globalThis, 'fetch', async (url, init) => {
+    assert.equal(url, root + '/retrieve');
+    assert.deepEqual(JSON.parse(init.body), { question: 'Who founded Microsoft?', mode: 'web', readPages: true });
+    return Response.json({ sources: [{ ...webSource, evidence: 'page' }] });
+  });
+  const prepare = preference => {
+    const route = decideTurn(preference, question, history);
+    return rag.prepareQuestion(question, new AbortController().signal, route.mode, route.contextualQuery, root);
+  };
+  assert.equal((await prepare('off')).prompt, question);
+  assert.equal(request.mock.callCount(), 0);
+  assert.ok((await prepare('auto')).prompt.endsWith(question));
+  assert.equal(request.mock.callCount(), 1);
+});

@@ -38,10 +38,10 @@ export function citationParts(text: string, sources: Passage[], mode: SearchMode
   });
 }
 
-export async function retrieve(question: string, signal: AbortSignal, mode: SearchMode = 'wikipedia') {
+export async function retrieve(question: string, signal: AbortSignal, mode: SearchMode = 'wikipedia', base = '/api') {
   const label = mode === 'web' ? 'Web' : 'Wikipedia';
   if (question.length > 500) throw new SearchError('Shorten your question to 500 characters or fewer.');
-  const response = await fetch('/api/retrieve', {
+  const response = await fetch(`${base}/retrieve`, {
     method: 'POST', signal, headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(mode === 'web' ? { question, mode, readPages: true } : { question }),
   });
@@ -71,9 +71,9 @@ export function groundedPrompt(question: string, sources: Passage[], contextualQ
   ].join('\n');
 }
 
-export async function prepareQuestion(question: string, signal: AbortSignal, mode?: SearchMode, contextualQuery?: string) {
+export async function prepareQuestion(question: string, signal: AbortSignal, mode?: SearchMode, contextualQuery?: string, base = '/api') {
   signal.throwIfAborted();
   if (!mode) return { prompt: question, sources: undefined };
-  const sources = await retrieve(contextualQuery ?? question, signal, mode);
+  const sources = await retrieve(contextualQuery ?? question, signal, mode, base);
   return { prompt: groundedPrompt(question, sources, contextualQuery), sources };
 }

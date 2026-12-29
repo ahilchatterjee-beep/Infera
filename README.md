@@ -38,6 +38,15 @@ Check [health](http://127.0.0.1:8000/health) and open
 [interactive API docs](http://127.0.0.1:8000/docs) after startup.
 Keep the service on loopback. It has no authentication or TLS.
 
+### Search with the local model
+
+The combined app and Vite support Auto, Web search, Wikipedia and Search off.
+Auto can send a query including recent topic words to Hydrafetch. Wikipedia
+sends keywords to English Wikipedia. Search needs internet and Node.js 22+
+on the server PATH. No paid key or hosted inference is needed. Select
+**Search off** for offline chat with cached weights. `HF_HUB_OFFLINE` only
+controls model downloads. The API-only Docker image omits Node and the UI.
+
 ### Faster CPU chat on Ryzen 7 8840HS
 
 After the initial download and UI build, start the combined app on

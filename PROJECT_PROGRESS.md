@@ -1,5 +1,11 @@
 # Mini LLM inference server
 
+## Layer 55 — Local RAG Chat
+
+[#127](https://github.com/ahilchatterjee-beep/Infera/issues/127) on
+feature/55-local-rag-chat enables the same Auto, Web and Wikipedia options
+with local Qwen2, plus Search off for offline use.
+
 ## Layer 54 — Local search API
 
 [#126](https://github.com/ahilchatterjee-beep/Infera/issues/126) on
