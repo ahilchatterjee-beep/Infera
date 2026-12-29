@@ -201,7 +201,15 @@ function MessageMarkdown({ content }: { content: string }) {
   );
 }
 
-export function ChatPage() {
+export function ChatPage({
+  showCore = true,
+  speedMultiplier = 1,
+  onChangeSpeed,
+}: {
+  showCore?: boolean;
+  speedMultiplier?: number;
+  onChangeSpeed?: (next: number) => void;
+}) {
   const {
     activeConversation,
     activeConversationId,
@@ -505,79 +513,75 @@ export function ChatPage() {
         </div>
       )}
 
-      {/* Main Orbital Stage */}
-      <div ref={scrollRef} onScroll={handleScroll} className="flex-1 overflow-y-auto px-4 md:px-6">
-        <div className={cn('mx-auto w-full py-5 md:py-7', maxWidthClass)}>
+      {/* Main Panoramic Orbital Stage: Left Helix Stream + Right Always-On Living Core */}
+      <div className="relative flex min-h-0 flex-1 overflow-hidden">
+        <div ref={scrollRef} onScroll={handleScroll} className="min-w-0 flex-1 overflow-y-auto px-4 md:px-5">
+          <div className={cn('mx-auto w-full py-4 md:py-6', showCore ? 'max-w-[780px]' : maxWidthClass)}>
           {messages.length === 0 ? (
-            /* Orbital Hero Welcome State with Interactive Living Core Entity */
-            <div className="grid grid-cols-1 lg:grid-cols-12 items-center gap-6 py-4 md:py-8 animate-infera-enter">
-              <div className="lg:col-span-7 space-y-5 text-left">
-                <div>
-                  <p className="font-mono text-[10.5px] uppercase tracking-[0.2em] text-[var(--accent)] mb-2">
-                    The Temporal Conversational Helix
-                  </p>
-                  <h1 className="font-display text-[28px] md:text-[34px] font-bold tracking-tight leading-[1.15] text-[var(--text-primary)]">
-                    What would you like to explore?
-                  </h1>
-                  <p className="mt-2.5 max-w-lg text-[14px] leading-relaxed text-[var(--text-secondary)]">
-                    Ask a question, rotate the synapse dials below, or inspect how custom Qwen2 inference streams tokens in real time.
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {STARTER_PROMPTS.map((item, idx) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        setInput(item.prompt);
-                        textareaRef.current?.focus();
-                      }}
-                      className="group infera-glass rounded-[12px] p-3.5 transition-all duration-[var(--dur-hover)] hover:border-[var(--border-strong)] hover:shadow-[var(--glow-cyan)] cursor-pointer text-left"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-2 font-display text-xs font-semibold text-[var(--text-primary)]">
-                          {STARTER_ICONS[idx]}
-                          {item.category}
-                        </span>
-                        <ArrowUp className="h-3.5 w-3.5 rotate-45 text-[var(--text-muted)] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--accent)]" />
-                      </div>
-                      <p className="mt-1.5 text-[12.5px] leading-relaxed text-[var(--text-secondary)]">
-                        “{item.prompt}”
-                      </p>
-                    </button>
-                  ))}
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
-                  <DataSourceBadge mode={connectionStatus === 'connected' ? 'live' : 'replay'} />
-                  <span>Verified trace:</span>
-                  {['What is the capital of France?', 'List three planets.'].map((q) => (
-                    <button
-                      key={q}
-                      type="button"
-                      onClick={() => void runPrompt(q)}
-                      className="rounded-full border border-[var(--border)] bg-[var(--code-bg)]/80 px-2.5 py-0.5 text-[11px] font-mono text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--accent)] cursor-pointer"
-                    >
-                      {q}
-                    </button>
-                  ))}
-                </div>
+            /* Orbital Hero Welcome State */
+            <div className="flex flex-col justify-center gap-5 py-4 md:py-8 animate-infera-enter">
+              <div>
+                <p className="font-mono text-[10.5px] uppercase tracking-[0.22em] text-[var(--accent)] mb-2">
+                  The Temporal Conversational Helix
+                </p>
+                <h1 className="font-display text-[28px] md:text-[34px] font-bold tracking-tight leading-[1.15] text-[var(--text-primary)] drop-shadow-[0_0_16px_rgba(0,240,255,0.22)]">
+                  What would you like to explore?
+                </h1>
+                <p className="mt-2 max-w-lg text-[13.5px] leading-relaxed text-[var(--text-secondary)]">
+                  Ask a question, spin the hardware dials below, or inspect how custom Qwen2 inference streams tokens in real time.
+                </p>
               </div>
 
-              {/* Signature Living Core Entity */}
-              <div className="lg:col-span-5 flex flex-col items-center justify-center">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {STARTER_PROMPTS.map((item, idx) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setInput(item.prompt);
+                      textareaRef.current?.focus();
+                    }}
+                    className="group infera-glass-accent rounded-[12px] p-3.5 transition-all duration-[var(--dur-hover)] hover:shadow-[0_0_28px_rgba(0,240,255,0.34)] cursor-pointer text-left"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-2 font-display text-xs font-semibold text-[var(--text-primary)]">
+                        {STARTER_ICONS[idx]}
+                        {item.category}
+                      </span>
+                      <ArrowUp className="h-3.5 w-3.5 rotate-45 text-[var(--text-muted)] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--accent)]" />
+                    </div>
+                    <p className="mt-1.5 text-[12.5px] leading-relaxed text-[var(--text-secondary)]">
+                      “{item.prompt}”
+                    </p>
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
+                <DataSourceBadge mode={connectionStatus === 'connected' ? 'live' : 'replay'} />
+                <span>Verified trace:</span>
+                {['What is the capital of France?', 'List three planets.'].map((q) => (
+                  <button
+                    key={q}
+                    type="button"
+                    onClick={() => void runPrompt(q)}
+                    className="rounded-full border border-[var(--border-strong)] bg-[var(--code-bg)]/85 px-2.5 py-0.5 text-[11px] font-mono text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
+                  >
+                    {q}
+                  </button>
+                ))}
+              </div>
+
+              {/* Compact Core on small screens when side stage is hidden */}
+              <div className="flex lg:hidden justify-center pt-2">
                 <LivingCoreEntity
-                  size={290}
+                  size={230}
                   activity={backdropActivity}
                   theme={resolvedTheme}
                   reducedMotion={settings.reducedMotion}
+                  speedMultiplier={speedMultiplier}
                   label="The Living Core Entity"
-                  sublabel={
-                    connectionStatus === 'connected'
-                      ? `Qwen2-0.5B // ${serverMetrics?.device?.toUpperCase() ?? 'LINK ACTIVE'}`
-                      : 'Qwen2-0.5B // Drag to Orbit'
-                  }
+                  sublabel="Drag to orbit · Click to pulse"
                 />
               </div>
             </div>
@@ -875,7 +879,33 @@ export function ChatPage() {
               })}
             </div>
           )}
+          </div>
         </div>
+
+        {/* Always-present monumental Living Core Entity hovering over light pedestal on lg+ */}
+        {showCore && (
+          <div className="hidden lg:flex w-[270px] xl:w-[300px] 2xl:w-[350px] shrink-0 flex-col items-center justify-center pr-3 pointer-events-auto relative z-10">
+            <LivingCoreEntity
+              size={290}
+              activity={backdropActivity}
+              theme={resolvedTheme}
+              reducedMotion={settings.reducedMotion}
+              speedMultiplier={speedMultiplier}
+              label="The Living Core Entity"
+              sublabel={
+                connectionStatus === 'connected'
+                  ? `QWEN2-0.5B // ${serverMetrics?.device?.toUpperCase() ?? 'ACTIVE'}`
+                  : 'QWEN2-0.5B // DRAG TO ORBIT'
+              }
+            />
+            <div className="mt-2 flex items-center gap-1.5 font-mono text-[9.5px] uppercase tracking-[0.16em] text-[var(--text-muted)]">
+              <span className={cn('h-1.5 w-1.5 rounded-full', backdropActivity === 'decoding' ? 'bg-[var(--accent)] animate-infera-live-dot' : backdropActivity === 'prefill' ? 'bg-[var(--accent-violet)] animate-infera-live-dot' : 'bg-[var(--success)]')} />
+              <span>{backdropActivity === 'idle' ? 'Core Sync Standby' : `Phase: ${backdropActivity}`}</span>
+              <span>·</span>
+              <span>{speedMultiplier.toFixed(1)}×</span>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Scroll to bottom floating pill */}
@@ -920,8 +950,8 @@ export function ChatPage() {
             </div>
 
             <div className="flex items-center gap-3">
-              {/* Left Rotary Dials (Temperature + Top-P) */}
-              <div className="hidden lg:flex items-center gap-3 shrink-0 pr-2 border-r border-[var(--border)]/60">
+              {/* Left Angled Rotary Dials (Temp + Top-P + Live Backdrop Glow) */}
+              <div className="hidden lg:flex items-center gap-2.5 shrink-0 pr-2.5 border-r border-[var(--border)]/70">
                 <RotaryDial
                   label="Temp"
                   value={params.temperature}
@@ -930,6 +960,7 @@ export function ChatPage() {
                   step={0.1}
                   displayValue={params.temperature.toFixed(1)}
                   tone="cyan"
+                  size={52}
                   onChange={(v) => setParams((p) => ({ ...p, temperature: Number(v.toFixed(1)), preset: 'custom' }))}
                   onReset={() => setParams((p) => ({ ...p, temperature: 0, preset: 'custom' }))}
                 />
@@ -942,8 +973,21 @@ export function ChatPage() {
                   disabled={params.temperature === 0}
                   displayValue={params.top_p.toFixed(2)}
                   tone="violet"
+                  size={52}
                   onChange={(v) => setParams((p) => ({ ...p, top_p: Number(v.toFixed(2)), preset: 'custom' }))}
                   onReset={() => setParams((p) => ({ ...p, top_p: 1, preset: 'custom' }))}
+                />
+                <RotaryDial
+                  label="Glow"
+                  value={settings.backdropIntensity}
+                  min={0}
+                  max={100}
+                  step={5}
+                  displayValue={`${settings.backdropIntensity}%`}
+                  tone="amber"
+                  size={52}
+                  onChange={(v) => updateSettings({ backdropIntensity: Math.round(v), backdropEnabled: true })}
+                  onReset={() => updateSettings({ backdropIntensity: 88, backdropEnabled: true })}
                 />
               </div>
 
@@ -1017,9 +1061,13 @@ export function ChatPage() {
                     )}
                   </div>
 
-                  {/* Live waveform tucked between controls and Send */}
-                  <div className="hidden md:flex flex-1 justify-center px-2 min-w-[120px]">
-                    <SynapseWaveform activity={backdropActivity} reducedMotion={settings.reducedMotion} />
+                  {/* Live high-amplitude cyan->violet spectrum waveform */}
+                  <div className="hidden md:flex flex-1 justify-center px-2 min-w-[140px]">
+                    <SynapseWaveform
+                      activity={backdropActivity}
+                      speedMultiplier={speedMultiplier}
+                      reducedMotion={settings.reducedMotion}
+                    />
                   </div>
 
                   {streamingMsgId ? (
@@ -1045,8 +1093,8 @@ export function ChatPage() {
                 </div>
               </div>
 
-              {/* Right Rotary Dials (Max Tokens + Seed) */}
-              <div className="hidden lg:flex items-center gap-3 shrink-0 pl-2 border-l border-[var(--border)]/60">
+              {/* Right Angled Rotary Dials (Max Tokens + Core Speed + Seed Orb) */}
+              <div className="hidden lg:flex items-center gap-2.5 shrink-0 pl-2.5 border-l border-[var(--border)]/70">
                 <RotaryDial
                   label="Tokens"
                   value={params.max_new_tokens}
@@ -1055,10 +1103,23 @@ export function ChatPage() {
                   step={16}
                   displayValue={String(params.max_new_tokens)}
                   tone="cyan"
+                  size={52}
                   onChange={(v) => setParams((p) => ({ ...p, max_new_tokens: Math.max(1, Math.min(MAX_OUTPUT_TOKENS, Math.round(v))) }))}
                   onReset={() => setParams((p) => ({ ...p, max_new_tokens: DEFAULT_OUTPUT_TOKENS }))}
                 />
-                <div className="flex flex-col items-center gap-1 select-none">
+                <RotaryDial
+                  label="Speed"
+                  value={speedMultiplier}
+                  min={0.2}
+                  max={3}
+                  step={0.1}
+                  displayValue={`${speedMultiplier.toFixed(1)}×`}
+                  tone="violet"
+                  size={52}
+                  onChange={(v) => onChangeSpeed?.(Number(v.toFixed(1)))}
+                  onReset={() => onChangeSpeed?.(1)}
+                />
+                <div className="flex flex-col items-center gap-0.5 select-none">
                   <span className="font-mono text-[8.5px] font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">
                     Seed
                   </span>
@@ -1067,18 +1128,40 @@ export function ChatPage() {
                     title="Click to randomize seed · Double-click to clear"
                     onClick={() => setParams((p) => ({ ...p, seed: Math.floor(Math.random() * 10000) }))}
                     onDoubleClick={() => setParams((p) => ({ ...p, seed: null }))}
-                    className="flex h-[54px] w-[54px] flex-col items-center justify-center rounded-full border border-[var(--border-amber)] bg-[var(--code-bg)] text-[var(--accent-amber)] hover:shadow-[var(--glow-amber)] transition-shadow cursor-pointer"
+                    className="flex h-[52px] w-[52px] flex-col items-center justify-center rounded-full border border-[var(--border-amber)] bg-[var(--code-bg)] text-[var(--accent-amber)] hover:shadow-[var(--glow-amber)] transition-shadow cursor-pointer"
                   >
-                    <Dice5 className="h-4 w-4 mb-0.5" />
+                    <Dice5 className="h-3.5 w-3.5 mb-0.5" />
                     <span className="font-mono text-[9px] font-semibold tabular-nums leading-none">
                       {params.seed === null ? 'RAND' : String(params.seed).slice(0, 5)}
                     </span>
                   </button>
-                  <span className="font-mono text-[9.5px] text-[var(--text-muted)] leading-none">
+                  <span className="font-mono text-[9px] text-[var(--text-muted)] leading-none">
                     {params.seed === null ? 'auto' : 'locked'}
                   </span>
                 </div>
               </div>
+            </div>
+
+            {/* Quick Workspace Jump Pills echoing the glowing bottom dock bar */}
+            <div className="mt-1.5 hidden sm:flex flex-wrap items-center justify-center gap-1.5">
+              {(
+                [
+                  ['playground', 'Playground'],
+                  ['engine', 'Engine Sim'],
+                  ['dashboard', 'Telemetry'],
+                  ['benchmarks', 'Benchmarks'],
+                  ['tokens', 'Token Matrix'],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setActiveSection(id)}
+                  className="rounded-full border border-[var(--border)] bg-[var(--code-bg)]/75 px-2.5 py-0.5 font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)] hover:shadow-[var(--glow-cyan)] cursor-pointer transition-all"
+                >
+                  {label}
+                </button>
+              ))}
             </div>
 
             {/* Preserved exact status / privacy / routing guidance */}

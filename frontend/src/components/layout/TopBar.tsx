@@ -1,5 +1,5 @@
 import { spaceMode } from '../../api/space';
-import { Activity, Command, Menu, Moon, SlidersHorizontal, Sun } from 'lucide-react';
+import { Activity, Command, Eye, Menu, Moon, Orbit, SlidersHorizontal, Sun } from 'lucide-react';
 import { useInfera } from '../../state/store';
 import type { NavSection } from '../../types/infera';
 import { formatNumber } from '../../utils/format';
@@ -16,7 +16,17 @@ const SECTION_LABELS: Record<NavSection, string> = {
   settings: 'Settings',
 };
 
-export function TopBar() {
+export function TopBar({
+  showCore = true,
+  onToggleCore,
+  showWings = true,
+  onToggleWings,
+}: {
+  showCore?: boolean;
+  onToggleCore?: () => void;
+  showWings?: boolean;
+  onToggleWings?: () => void;
+}) {
   const {
     activeSection,
     activeConversation,
@@ -111,6 +121,31 @@ export function TopBar() {
               Ctrl K
             </kbd>
           </Button>
+
+          {activeSection === 'chat' && onToggleCore && (
+            <Button
+              variant={showCore ? 'tertiary' : 'ghost'}
+              size="xs"
+              className="hidden lg:inline-flex"
+              leftIcon={<Orbit className="h-3.5 w-3.5" />}
+              onClick={onToggleCore}
+              title="Toggle Living Core centerpiece"
+            >
+              Core
+            </Button>
+          )}
+          {activeSection === 'chat' && onToggleWings && (
+            <Button
+              variant={showWings ? 'tertiary' : 'ghost'}
+              size="xs"
+              className="hidden xl:inline-flex"
+              leftIcon={<Eye className="h-3.5 w-3.5" />}
+              onClick={onToggleWings}
+              title="Toggle Right Spatial HUD wing"
+            >
+              HUD
+            </Button>
+          )}
 
           <Button
             variant="ghost"
