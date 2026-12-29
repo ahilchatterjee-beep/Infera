@@ -37,8 +37,8 @@ export function TopBar() {
 
   return (
     <>
-      <header className="infera-topbar-surface relative z-20 flex h-[60px] shrink-0 items-center justify-between gap-3 px-3 md:px-5">
-        {/* Left: mobile menu + breadcrumb */}
+      <header className="infera-topbar-surface relative z-20 flex h-[58px] shrink-0 items-center justify-between gap-3 px-3 md:px-5">
+        {/* Left: mobile menu + orbital OS header */}
         <div className="flex min-w-0 items-center gap-2.5">
           <Button
             variant="ghost"
@@ -50,33 +50,39 @@ export function TopBar() {
             <Menu className="h-5 w-5" />
           </Button>
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5 text-[13px] min-w-0">
-              <span className="hidden sm:inline text-[var(--text-muted)]">Infera</span>
-              <span className="hidden sm:inline text-[var(--text-muted)]">/</span>
+            <div className="flex items-center gap-2 text-[12.5px] min-w-0">
+              <span className="hidden sm:inline font-display font-semibold uppercase tracking-[0.16em] text-[var(--accent)]">
+                Infera OS
+              </span>
+              <span className="hidden sm:inline font-mono text-[var(--text-muted)]">//</span>
               {activeSection === 'chat' && (
                 <>
-                  <span className="hidden lg:inline text-[var(--text-secondary)]">{SECTION_LABELS[activeSection]}</span>
-                  <span className="hidden lg:inline text-[var(--text-muted)]">/</span>
+                  <span className="hidden lg:inline font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--text-secondary)]">
+                    {SECTION_LABELS[activeSection]}
+                  </span>
+                  <span className="hidden lg:inline font-mono text-[var(--text-muted)]">//</span>
                 </>
               )}
-              <span className="truncate font-semibold text-[var(--text-primary)]">{subtitle}</span>
+              <span className="truncate font-display font-semibold text-[var(--text-primary)]">{subtitle}</span>
             </div>
             <div className="hidden sm:flex items-center gap-2 mt-0.5">
               <button
                 type="button"
                 onClick={() => setModelInfoOpen(true)}
-                className="font-mono text-[11px] text-[var(--text-secondary)] hover:text-[var(--accent-hover)] transition-colors cursor-pointer"
+                className="font-mono text-[10.5px] text-[var(--accent-hover)] hover:underline transition-colors cursor-pointer"
                 title="View model details"
               >
-                Qwen2-0.5B-Instruct
+                QWEN2-0.5B-INSTRUCT
               </button>
               <span className="text-[var(--text-muted)]">·</span>
-              <span className="text-[11px] text-[var(--text-muted)]">~500M params</span>
+              <span className="font-mono text-[10.5px] text-[var(--text-muted)]">~500M params</span>
               <span className="hidden xl:inline text-[var(--text-muted)]">·</span>
               <span className="hidden xl:inline font-mono text-[10.5px] text-[var(--text-muted)] tabular-nums">
                 {isLive && serverMetrics
                   ? `${formatNumber(serverMetrics.tokens_per_second, 1)} tok/s · Q ${serverMetrics.queue_length}/64 · Active ${serverMetrics.active_requests}/8`
-                  : spaceMode ? `Free ZeroGPU · ${outputLabel} output tokens` : `${inputLabel} input tokens · 8 active / 64 queue cap`}
+                  : spaceMode
+                  ? `Free ZeroGPU · ${outputLabel} output tokens`
+                  : `${inputLabel} input tokens · 8 active / 64 queue cap`}
               </span>
             </div>
           </div>
@@ -113,7 +119,7 @@ export function TopBar() {
             aria-label={`Switch to ${resolvedTheme === 'dark' ? 'light' : 'dark'} theme`}
             title={`Switch to ${resolvedTheme === 'dark' ? 'light' : 'dark'} theme`}
           >
-            {resolvedTheme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            {resolvedTheme === 'dark' ? <Sun className="h-4 w-4 text-[var(--accent-amber)]" /> : <Moon className="h-4 w-4 text-[var(--accent-violet)]" />}
           </Button>
 
           <Button
@@ -128,7 +134,7 @@ export function TopBar() {
         </div>
       </header>
 
-      {/* Model Info Popover / Modal */}
+      {/* Model Info Modal */}
       <Modal
         open={modelInfoOpen}
         onClose={() => setModelInfoOpen(false)}

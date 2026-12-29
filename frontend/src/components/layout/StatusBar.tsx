@@ -8,17 +8,21 @@ export function StatusBar() {
 
   const isLive = connectionStatus === 'connected';
   return (
-    <footer className="hidden sm:flex h-[30px] shrink-0 items-center justify-between gap-4 border-t border-[var(--border)] bg-[var(--sidebar-glass)] backdrop-blur-md px-4 text-[11px] font-mono text-[var(--text-muted)] tabular-nums relative z-20">
+    <footer className="hidden sm:flex h-[28px] shrink-0 items-center justify-between gap-4 border-t border-[var(--border)] bg-[var(--sidebar-glass)] backdrop-blur-md px-4 text-[10.5px] font-mono text-[var(--text-muted)] tabular-nums relative z-20">
       <div className="flex items-center gap-3 min-w-0 truncate">
-        <span className="inline-flex items-center gap-1.5">
+        <span className="inline-flex items-center gap-1.5 text-[var(--accent-hover)]">
           <span
             className={
               isLive
-                ? 'h-1.5 w-1.5 rounded-full bg-[var(--success)]'
+                ? 'h-1.5 w-1.5 rounded-full bg-[var(--success)] shadow-[0_0_6px_var(--success)]'
                 : 'h-1.5 w-1.5 rounded-full bg-[var(--info)]'
             }
           />
-          {isLive ? `LIVE ${apiBase === '/api' ? window.location.origin + apiBase : apiBase}` : spaceMode ? 'WAITING FOR ZEROGPU' : 'OFFLINE · REPLAY TRACE READY'}
+          {isLive
+            ? `LINK // ${apiBase === '/api' ? window.location.origin + apiBase : apiBase}`
+            : spaceMode
+            ? 'WAITING FOR ZEROGPU'
+            : 'OFFLINE // REPLAY TRACE READY'}
         </span>
         <span className="text-[var(--border-strong)]">|</span>
         <span>preset:{params.preset}</span>
@@ -33,7 +37,7 @@ export function StatusBar() {
             <span>active:{serverMetrics.active_requests}/8</span>
             <span>queue:{serverMetrics.queue_length}/64</span>
             <span>gen:{formatNumber(serverMetrics.generated_tokens)}</span>
-            <span className="text-[var(--chart-secondary)]">{formatNumber(serverMetrics.tokens_per_second, 1)} tok/s avg</span>
+            <span className="text-[var(--accent)]">{formatNumber(serverMetrics.tokens_per_second, 1)} tok/s avg</span>
           </>
         ) : (
           <span>{spaceMode ? 'ZeroGPU · 8 waiting slots · 60s GPU limit' : 'GET /health · GET /metrics · POST /generate (SSE)'}</span>
