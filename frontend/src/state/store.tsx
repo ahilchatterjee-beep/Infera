@@ -29,6 +29,7 @@ export const GENERATION_PRESETS: Record<Exclude<GenerationPresetId, 'custom'>, {
 };
 
 export const DEFAULT_SETTINGS: AppSettings = {
+  searchPreference: 'auto',
   theme: 'dark',
   fontScale: 1,
   chatMaxWidth: 'standard',

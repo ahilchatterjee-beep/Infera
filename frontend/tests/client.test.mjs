@@ -478,3 +478,36 @@ test('manual modes have priority and the routing decision needs no network', t =
   assert.equal(decideSearch('auto', 'Thanks').mode, undefined);
   assert.equal(network.mock.callCount(), 0);
 });
+
+test('hosted Auto sends one question only for a web turn and preserves citations', async t => {
+  const question = 'What is the latest NASA mission?';
+  const request = t.mock.method(globalThis, 'fetch', async (url, init) => {
+    assert.equal(url, '/api/retrieve');
+    assert.deepEqual(JSON.parse(init.body), { question, mode: 'web', readPages: true });
+    return Response.json({ sources: [{ ...webSource, evidence: 'page' }] });
+  });
+  const prepare = (text, preference = 'auto') => rag.prepareQuestion(
+    text, new AbortController().signal, decideSearch(preference, text).mode);
+  for (const text of ['Hi, how are you today?', 'Write a poem', 'Do not look it up, who won yesterday?']) {
+    assert.deepEqual(await prepare(text), { prompt: text, sources: undefined });
+  }
+  assert.equal((await prepare(question, 'off')).prompt, question);
+  assert.equal(request.mock.callCount(), 0);
+  const result = await prepare(question);
+  assert.match(result.prompt, /NASA publishes/);
+  assert.ok(result.prompt.endsWith(question));
+  assert.equal(rag.citationParts('[1]', result.sources, 'web')[1].link.href, webSource.url);
+  assert.equal((await prepare('Explain that more simply')).sources, undefined);
+  assert.equal(request.mock.callCount(), 1);
+});
+
+test('Auto stops on free limits and cancellation without a second search', async t => {
+  const request = t.mock.method(globalThis, 'fetch', async () => new Response('', { status: 429 }));
+  const controller = new AbortController();
+  const question = 'News headlines';
+  const run = () => rag.prepareQuestion(question, controller.signal, decideSearch('auto', question).mode);
+  await assert.rejects(run(), /Free web search limit/);
+  controller.abort();
+  await assert.rejects(run(), { name: 'AbortError' });
+  assert.equal(request.mock.callCount(), 1);
+});

@@ -1,5 +1,11 @@
 # Mini LLM inference server
 
+## Layer 51 — Auto in hosted Chat
+
+[#117](https://github.com/ahilchatterjee-beep/Infera/issues/117) on
+feature/51-auto-search-chat defaults hosted Chat to Auto, previews the route
+and keeps per-turn decisions separate from the saved source preference.
+
 ## Layer 50 — Automatic search decisions
 
 [#116](https://github.com/ahilchatterjee-beep/Infera/issues/116) on
