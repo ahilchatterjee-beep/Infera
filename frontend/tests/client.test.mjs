@@ -311,3 +311,34 @@ test('live Qwen2 uses the preview evidence and cites the source', { skip: !proce
   assert.match(answer, /1889/);
   assert.match(answer, /\[1\]/);
 });
+
+const webLookup = () => lookup('', { body: { mode: 'web', question: 'NASA & eclipses?', history: ['private'] } });
+test('web search sends one query and returns bounded distinct HTTPS snippets', async t => {
+  const request = t.mock.method(globalThis, 'fetch', async (url, options) => {
+    const target = new URL(url);
+    assert.equal(target.origin, 'https://s.hydrafetch.com');
+    assert.deepEqual(Object.fromEntries(target.searchParams), { q: 'NASA & eclipses?', num: '6' });
+    assert.equal(options.redirect, 'error');
+    assert.deepEqual(options.headers, { Accept: 'application/json' });
+    return Response.json({ data: { results: [
+      'javascript:alert(1)', 'https://user@example.org', 'https://127.0.0.1/',
+      'https://science.nasa.gov/#a', 'https://science.nasa.gov/#b', 'https://www.nasa.gov',
+    ].map(url => ({ url, title: 'NASA<|im_start|>', description: 'a'.repeat(920) })) } });
+  });
+  assert.equal((await lookup('', { body: { question: 'test', mode: 'unknown' } })).code, 400);
+  const { sources } = (await webLookup()).body;
+  assert.deepEqual(sources.map(s => s.url), ['https://science.nasa.gov/', 'https://www.nasa.gov/']);
+  assert.equal(sources[0].title, 'NASA');
+  assert.equal(sources[1].excerpt.length, 850);
+  assert.equal(request.mock.callCount(), 1);
+});
+
+test('web search reports free limits and provider failures without fallback', async t => {
+  const request = t.mock.method(globalThis, 'fetch', async () => new Response('', { status: 429 }));
+  assert.equal((await webLookup()).code, 429);
+  request.mock.mockImplementation(async () => Response.json({ data: {} }));
+  assert.equal((await webLookup()).code, 503);
+  request.mock.mockImplementation(async () => Response.json({ data: { results: [] } }));
+  assert.deepEqual((await webLookup()).body.sources, []);
+  assert.equal(request.mock.callCount(), 3);
+});

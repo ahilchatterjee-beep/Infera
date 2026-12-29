@@ -8,7 +8,36 @@ function keywords(question) {
 
 function clean(text, limit) {
   if (typeof text !== 'string') return '';
-  return text.replace(/<\|.*?\|>/g, '').replace(/[\s\u0000-\u001f]+/g, ' ').trim().slice(0, limit);
+  return text.replace(/<\|[\s\S]*?\|>/g, '').replace(/[\s\u0000-\u001f\u202a-\u202e\u2066-\u2069]+/g, ' ').trim().slice(0, limit);
+}
+
+async function searchWeb(question, res) {
+  const params = new URLSearchParams({ q: question.trim(), num: '6' });
+  const response = await fetch('https://s.hydrafetch.com/?' + params, {
+    headers: { Accept: 'application/json' },
+    signal: AbortSignal.timeout(10000), redirect: 'error',
+  });
+  if (response.status === 429) return res.status(429).json({ error: 'Free web search limit reached.' });
+  if (!response.ok) throw new Error();
+  const results = (await response.json())?.data?.results;
+  if (!Array.isArray(results)) throw new Error();
+  const sources = [];
+  const seen = new Set();
+  for (const result of results.slice(0, 6)) {
+    const title = clean(result?.title, 180);
+    const excerpt = clean(result?.description, 850);
+    if (!title || !excerpt || typeof result.url !== 'string' || result.url.length > 2048) continue;
+    let url;
+    try { url = new URL(result.url); } catch { continue; }
+    if (url.protocol !== 'https:' || url.username || url.password || url.port ||
+        !url.hostname.includes('.') || /(?:\.\d+|\.local|\.localhost|\.internal)\.?$/i.test(url.hostname)) continue;
+    url.hash = '';
+    if (seen.has(url.href) || url.href.length > 2048) continue;
+    seen.add(url.href);
+    sources.push({ id: sources.length + 1, title, excerpt, url: url.href });
+    if (sources.length === 3) break;
+  }
+  return res.status(200).json({ sources });
 }
 
 export default async function retrieve(req, res) {
@@ -21,8 +50,17 @@ export default async function retrieve(req, res) {
     return res.status(415).json({ error: 'Expected JSON.' });
   }
   const question = req.body?.question;
-  if (typeof question !== 'string' || question.length > 500 || !keywords(question)) {
+  const { mode = 'wikipedia' } = req.body ?? {};
+  if (!['web', 'wikipedia'].includes(mode) || typeof question !== 'string' || question.length > 500 ||
+      !(mode === 'web' ? /[\p{L}\p{N}]/u.test(question) : keywords(question))) {
     return res.status(400).json({ error: 'Enter a specific topic in 500 characters or fewer.' });
+  }
+  if (mode === 'web') {
+    try {
+      return await searchWeb(question, res);
+    } catch {
+      return res.status(503).json({ error: 'Web search unavailable. Try again later.' });
+    }
   }
   const params = new URLSearchParams({
     action: 'query', generator: 'search', gsrsearch: keywords(question), gsrlimit: '3',

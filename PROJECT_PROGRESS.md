@@ -1,5 +1,11 @@
 # Mini LLM inference server
 
+## Layer 46 — Keyless web search
+
+[#107](https://github.com/ahilchatterjee-beep/Infera/issues/107) on
+feature/46-web-search adds live Hydrafetch snippets to the Vercel endpoint.
+The server never visits URLs supplied by search results.
+
 ## Layer 45 — Wikipedia in hosted Chat
 
 [#104](https://github.com/ahilchatterjee-beep/Infera/issues/104) on
