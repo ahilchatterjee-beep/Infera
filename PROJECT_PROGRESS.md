@@ -1,5 +1,11 @@
 # Mini LLM inference server
 
+## Layer 48 — Read public pages
+
+[#112](https://github.com/ahilchatterjee-beep/Infera/issues/112) on
+feature/48-full-page-reader adds opt-in page reading to the Web API.
+It ranks passages across two reader responses and marks snippet fallback.
+
 ## Layer 47 — Web citations
 
 [#108](https://github.com/ahilchatterjee-beep/Infera/issues/108) on
