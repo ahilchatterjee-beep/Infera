@@ -971,6 +971,7 @@ export function ChatPage({
                   max={1}
                   step={0.01}
                   disabled={params.temperature === 0}
+                  disabledText="greedy"
                   displayValue={params.top_p.toFixed(2)}
                   tone="violet"
                   size={52}

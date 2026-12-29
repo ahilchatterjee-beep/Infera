@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { cn } from '../../utils/cn';
 
 interface RotaryDialProps {
@@ -11,14 +11,17 @@ interface RotaryDialProps {
   onChange: (next: number) => void;
   onReset?: () => void;
   disabled?: boolean;
+  disabledText?: string;
   tone?: 'cyan' | 'violet' | 'amber';
   size?: number;
 }
 
 /**
- * Interactive cockpit rotary knob dial directly inspired by the curved bottom
- * control dock in the reference design.
- * Supports: vertical drag, mouse wheel, Arrow keys, Home/End, double-click reset.
+ * Rock-solid interactive cockpit rotary knob dial.
+ * - Click or drag radially around the ring to point the stick directly at your cursor
+ * - Or drag vertically up/down from the knob center for fine adjustments
+ * - Mouse wheel rotates smoothly (non-passive listener, prevents page scroll)
+ * - Arrow keys / Home / End adjust precisely; double-click resets to default
  */
 export function RotaryDial({
   label,
@@ -30,14 +33,18 @@ export function RotaryDial({
   onChange,
   onReset,
   disabled = false,
+  disabledText,
   tone = 'cyan',
-  size = 56,
+  size = 54,
 }: RotaryDialProps) {
-  const dragRef = useRef<{ y: number; startVal: number } | null>(null);
-  const clamped = Math.max(min, Math.min(max, value));
+  const dialRef = useRef<HTMLDivElement | null>(null);
+  const dragRef = useRef<{ mode: 'radial' | 'vertical'; startY: number; startVal: number } | null>(null);
+  const [dragging, setDragging] = useState(false);
+
+  const clamped = Math.max(min, Math.min(max, Number.isFinite(value) ? value : min));
   const ratio = max === min ? 0 : (clamped - min) / (max - min);
 
-  // Arc from -135 deg to +135 deg
+  // Arc sweeps 270 deg clockwise from bottom-left (-135 deg from 12 o'clock) to bottom-right (+135 deg)
   const startDeg = -135;
   const sweepDeg = 270;
   const angleDeg = startDeg + ratio * sweepDeg;
@@ -56,50 +63,112 @@ export function RotaryDial({
       : 'var(--accent)';
 
   const snap = (raw: number) => {
-    const stepped = Math.round((raw - min) / step) * step + min;
-    return Number(Math.max(min, Math.min(max, stepped)).toFixed(4));
+    const snapped = Math.round((raw - min) / step) * step + min;
+    const bounded = Math.max(min, Math.min(max, snapped));
+    const decimals = step >= 1 ? 0 : Math.min(4, (String(step).split('.')[1] ?? '').length);
+    return Number(bounded.toFixed(decimals));
   };
+
+  // Convert pointer position to a 0..1 ratio around the 270 deg knob arc
+  const ratioFromPointer = (clientX: number, clientY: number): number | null => {
+    const el = dialRef.current;
+    if (!el) return null;
+    const rect = el.getBoundingClientRect();
+    const dx = clientX - (rect.left + rect.width / 2);
+    const dy = clientY - (rect.top + rect.height / 2);
+    if (Math.hypot(dx, dy) < 6) return null;
+    // Angle relative to 12 o'clock clockwise: -180..+180
+    let deg = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
+    if (deg > 180) deg -= 360;
+    // Bottom deadzone sits between +135 and -135 (via +-180)
+    if (deg > 135) return 1;
+    if (deg < -135) return 0;
+    return (deg - startDeg) / sweepDeg;
+  };
+
+  // Non-passive wheel listener so spinning a dial never scrolls the chat panel
+  useEffect(() => {
+    const el = dialRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (disabled) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const dir = e.deltaY < 0 ? 1 : -1;
+      onChange(snap(clamped + dir * step));
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  });
 
   return (
     <div
       className={cn(
         'flex flex-col items-center gap-0.5 select-none',
-        disabled && 'opacity-40 pointer-events-none'
+        disabled && 'opacity-50'
       )}
     >
       <span className="font-mono text-[8.5px] font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">
         {label}
       </span>
       <div
+        ref={dialRef}
         role="slider"
         tabIndex={disabled ? -1 : 0}
         aria-label={label}
         aria-valuemin={min}
         aria-valuemax={max}
         aria-valuenow={clamped}
-        aria-valuetext={displayValue}
+        aria-valuetext={disabled && disabledText ? disabledText : displayValue}
         aria-disabled={disabled}
-        title={`${label}: ${displayValue} — Drag vertically, scroll wheel, or double-click to reset`}
+        title={
+          disabled
+            ? `${label} locked (${disabledText ?? 'disabled'}) — raise Temp above 0.0 to unlock`
+            : `${label}: ${displayValue} — Click arc, drag, scroll wheel, or double-click to reset`
+        }
         onPointerDown={(e) => {
           if (disabled) return;
-          dragRef.current = { y: e.clientY, startVal: clamped };
-          (e.currentTarget as HTMLDivElement).setPointerCapture(e.pointerId);
+          e.preventDefault();
+          const rect = e.currentTarget.getBoundingClientRect();
+          const dist = Math.hypot(
+            e.clientX - (rect.left + rect.width / 2),
+            e.clientY - (rect.top + rect.height / 2)
+          );
+          if (dist >= 12) {
+            const nextRatio = ratioFromPointer(e.clientX, e.clientY);
+            if (nextRatio !== null) onChange(snap(min + nextRatio * (max - min)));
+            dragRef.current = { mode: 'radial', startY: e.clientY, startVal: clamped };
+          } else {
+            dragRef.current = { mode: 'vertical', startY: e.clientY, startVal: clamped };
+          }
+          setDragging(true);
+          e.currentTarget.setPointerCapture(e.pointerId);
         }}
         onPointerMove={(e) => {
           if (!dragRef.current || disabled) return;
-          const deltaY = dragRef.current.y - e.clientY;
-          const deltaVal = (deltaY / 110) * (max - min);
-          onChange(snap(dragRef.current.startVal + deltaVal));
+          if (dragRef.current.mode === 'radial') {
+            const nextRatio = ratioFromPointer(e.clientX, e.clientY);
+            if (nextRatio !== null) onChange(snap(min + nextRatio * (max - min)));
+          } else {
+            const deltaY = dragRef.current.startY - e.clientY;
+            onChange(snap(dragRef.current.startVal + (deltaY / 100) * (max - min)));
+          }
         }}
-        onPointerUp={() => {
+        onPointerUp={(e) => {
           dragRef.current = null;
+          setDragging(false);
+          try {
+            e.currentTarget.releasePointerCapture(e.pointerId);
+          } catch {
+            // ignore if already released
+          }
         }}
-        onDoubleClick={() => onReset?.()}
-        onWheel={(e) => {
-          if (disabled) return;
-          e.preventDefault();
-          const dir = e.deltaY < 0 ? 1 : -1;
-          onChange(snap(clamped + dir * step));
+        onPointerCancel={() => {
+          dragRef.current = null;
+          setDragging(false);
+        }}
+        onDoubleClick={() => {
+          if (!disabled) onReset?.();
         }}
         onKeyDown={(e) => {
           if (disabled) return;
@@ -117,21 +186,24 @@ export function RotaryDial({
             onChange(max);
           }
         }}
-        style={{ width: size, height: size }}
-        className="relative cursor-ns-resize rounded-full focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+        style={{ width: size, height: size, touchAction: 'none' }}
+        className={cn(
+          'infera-dial relative rounded-full',
+          disabled ? 'cursor-not-allowed' : dragging ? 'cursor-grabbing' : 'cursor-pointer'
+        )}
       >
-        <svg viewBox="0 0 64 64" className="h-full w-full overflow-visible">
-          {/* Outer tick dots */}
+        <svg viewBox="0 0 64 64" className="h-full w-full overflow-visible pointer-events-none">
+          {/* Outer tick dots aligned cleanly to exact dial positions */}
           {[0, 0.25, 0.5, 0.75, 1].map((p) => {
             const a = ((startDeg + p * sweepDeg - 90) * Math.PI) / 180;
             return (
               <circle
                 key={p}
-                cx={cx + Math.cos(a) * 28}
-                cy={cy + Math.sin(a) * 28}
-                r={p === 0 || p === 0.5 || p === 1 ? 1.3 : 0.9}
-                fill="var(--text-muted)"
-                opacity="0.65"
+                cx={cx + Math.cos(a) * 28.5}
+                cy={cy + Math.sin(a) * 28.5}
+                r={p === 0 || p === 0.5 || p === 1 ? 1.4 : 0.95}
+                fill={p <= ratio && !disabled ? strokeColor : 'var(--text-muted)'}
+                opacity={p <= ratio && !disabled ? 0.95 : 0.5}
               />
             );
           })}
@@ -142,57 +214,60 @@ export function RotaryDial({
             r={r}
             fill="none"
             stroke="var(--surface-selected)"
-            strokeWidth="3.2"
+            strokeWidth="3.4"
             strokeLinecap="round"
             strokeDasharray={`${trackLen} ${circum}`}
             transform={`rotate(${startDeg - 90} ${cx} ${cy})`}
           />
-          {/* Glowing active arc */}
+          {/* Glowing active arc — omitted at 0 to prevent stray roundcap dot */}
+          {activeLen > 0.6 && (
+            <circle
+              cx={cx}
+              cy={cy}
+              r={r}
+              fill="none"
+              stroke={strokeColor}
+              strokeWidth="3.4"
+              strokeLinecap="round"
+              strokeDasharray={`${activeLen} ${circum}`}
+              transform={`rotate(${startDeg - 90} ${cx} ${cy})`}
+              style={disabled ? undefined : { filter: `drop-shadow(0 0 4px ${strokeColor})` }}
+            />
+          )}
+          {/* Physical brushed knob cap */}
           <circle
             cx={cx}
             cy={cy}
-            r={r}
-            fill="none"
-            stroke={strokeColor}
-            strokeWidth="3.2"
-            strokeLinecap="round"
-            strokeDasharray={`${activeLen} ${circum}`}
-            transform={`rotate(${startDeg - 90} ${cx} ${cy})`}
-            style={{ filter: `drop-shadow(0 0 5px ${strokeColor})` }}
-          />
-          {/* Physical knob body */}
-          <circle
-            cx={cx}
-            cy={cy}
-            r={16.5}
-            fill="var(--surface-elevated)"
-            stroke="var(--border-strong)"
-            strokeWidth="1.2"
-          />
-          <circle
-            cx={cx}
-            cy={cy}
-            r={13}
+            r={16.2}
             fill="var(--code-bg)"
-            stroke="rgba(255,255,255,0.08)"
+            stroke={dragging ? strokeColor : 'var(--border-strong)'}
+            strokeWidth={dragging ? '1.8' : '1.2'}
+          />
+          <circle
+            cx={cx}
+            cy={cy}
+            r={12.8}
+            fill="var(--surface-elevated)"
+            stroke="rgba(255,255,255,0.06)"
             strokeWidth="1"
           />
-          {/* Indicator needle */}
+          {/* Crisp centered indicator needle aligned exactly with activeLen tip */}
           <g transform={`rotate(${angleDeg} ${cx} ${cy})`}>
             <line
               x1={cx}
-              y1={cy - 5}
+              y1={cy - 3.5}
               x2={cx}
               y2={cy - 14.5}
               stroke={strokeColor}
-              strokeWidth="2.4"
+              strokeWidth="2.6"
               strokeLinecap="round"
             />
+            <circle cx={cx} cy={cy} r="2.1" fill={strokeColor} opacity="0.85" />
           </g>
         </svg>
       </div>
-      <span className="font-mono text-[10.5px] font-semibold tabular-nums text-[var(--text-primary)] leading-none">
-        {displayValue}
+      <span className="font-mono text-[10px] font-semibold tabular-nums text-[var(--text-primary)] leading-none">
+        {disabled && disabledText ? disabledText : displayValue}
       </span>
     </div>
   );
