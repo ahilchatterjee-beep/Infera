@@ -1,3 +1,4 @@
+import { ExecutionTrace } from './ExecutionTrace';
 import { useEffect, useRef } from 'react';
 import { Activity, Braces, Sparkles } from 'lucide-react';
 import { useInfera } from '../../state/store';
@@ -13,6 +14,8 @@ export function RightSpatialHud({ speedMultiplier = 1 }: { speedMultiplier?: num
   const {
     resolvedTheme,
     settings,
+    activeSection,
+    activeConversation,
     backdropActivity,
     inspectedTokens,
     connectionStatus,
@@ -89,7 +92,7 @@ export function RightSpatialHud({ speedMultiplier = 1 }: { speedMultiplier?: num
 
     const draw = () => {
       const isDark = themeRef.current === 'dark';
-      const boost = actRef.current === 'decoding' ? 2.4 : actRef.current === 'prefill' ? 1.7 : 0.8;
+      const boost = actRef.current === 'retrieving' ? 1.45 : actRef.current === 'decoding' ? 2.4 : actRef.current === 'prefill' ? 1.7 : 0.8;
       if (animate) {
         t += 0.014 * boost * spdRef.current;
         if (!rotRef.current.dragging) rotRef.current.ry += 0.004 * boost * spdRef.current;
@@ -222,13 +225,15 @@ export function RightSpatialHud({ speedMultiplier = 1 }: { speedMultiplier?: num
 
   const isLive = connectionStatus === 'connected';
   const activeSlots = serverMetrics?.active_requests ?? 0;
-  const recentTokens = inspectedTokens.tokens.slice(-6);
+  const last = activeSection === 'chat' ? activeConversation?.messages.at(-1) : undefined;
+  const recentTokens = (last?.trace ? last.tokens ?? [] : inspectedTokens.tokens).slice(-6);
 
   return (
     <aside
       aria-label="Right spatial telemetry HUD"
       className="infera-right-hud-surface infera-wing-right hidden xl:flex w-[240px] 2xl:w-[258px] shrink-0 h-full flex-col gap-2.5 overflow-y-auto p-2.5 relative z-20"
     >
+      {last?.trace && <ExecutionTrace trace={last.trace} compact />}
       {/* Semantic Nebula */}
       <div className="infera-glass-accent rounded-[12px] p-2.5 space-y-2">
         <div className="flex items-center justify-between gap-2 whitespace-nowrap">
@@ -269,7 +274,7 @@ export function RightSpatialHud({ speedMultiplier = 1 }: { speedMultiplier?: num
           <span className="inline-flex items-center gap-1.5 font-display text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--text-primary)]">
             <Braces className="h-3 w-3 text-[var(--accent-violet)] shrink-0" /> Waterfall
           </span>
-          <DataSourceBadge mode={inspectedTokens.source === 'live' ? 'live' : 'replay'} compact />
+          <DataSourceBadge mode={last?.trace ? (last.trace.replay ? 'replay' : 'live') : inspectedTokens.source === 'live' ? 'live' : 'replay'} compact />
         </div>
         <div className="grid grid-cols-12 gap-1.5 items-stretch">
           <div className="col-span-7 flex flex-col gap-1 rounded-[8px] border border-[var(--border)] bg-[var(--code-bg)] p-1.5 font-mono text-[9.5px] tabular-nums">

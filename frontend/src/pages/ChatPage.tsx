@@ -1,3 +1,5 @@
+import { ExecutionTrace } from '../components/orbital/ExecutionTrace';
+import { startExecution, evidenceSummary } from '../api/execution';
 import { spaceMode } from '../api/space';
 import { citationParts, prepareQuestion, SearchError, sourceLink, type SearchMode, type Passage } from '../api/retrieval';
 import type { SearchPreference } from '../api/searchDecision';
@@ -248,6 +250,11 @@ export function ChatPage({
   const [showTechErrorId, setShowTechErrorId] = useState<string | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
+  const resetTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => {
+    window.clearTimeout(resetTimer.current);
+    abortRef.current?.abort();
+  }, []);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const autoScrollRef = useRef(true);
@@ -309,8 +316,7 @@ export function ChatPage({
       abortRef.current.abort();
       abortRef.current = null;
     }
-    if (streamingMsgId && activeConversationId) {
-      updateMessage(activeConversationId, streamingMsgId, { status: 'stopped' });
+    if (streamingMsgId) {
       pushToast('Generation stopped', 'info', 'Partial output preserved.');
     }
     setStreamingMsgId(null);
@@ -356,11 +362,19 @@ export function ChatPage({
     appendMessage(convId, userMsg);
     appendMessage(convId, asstMsg);
     setStreamingMsgId(asstId);
-    setBackdropActivity('prefill');
+    window.clearTimeout(resetTimer.current);
+    const step = startExecution((trace, activity) => {
+      updateMessage(convId, asstId, { trace });
+      setBackdropActivity(activity);
+    });
     autoScrollRef.current = true;
 
     const controller = new AbortController();
     abortRef.current = controller;
+    controller.signal.addEventListener('abort', () => {
+      step('stopped');
+      updateMessage(convId, asstId, { status: 'stopped' });
+    }, { once: true });
 
     const collectedTokens: TokenEvent[] = [];
     const collectedSse: string[] = [];
@@ -369,10 +383,12 @@ export function ChatPage({
 
     const callbacks = {
       onPhase: (phase: 'sending' | 'prefill' | 'generating') => {
+        if (controller.signal.aborted) return;
         updateMessage(convId, asstId, { status: phase });
-        setBackdropActivity(phase === 'generating' ? 'decoding' : 'prefill');
+        if (isLive) step(phase === 'generating' ? 'decoding' : phase === 'prefill' ? 'waiting' : 'sending');
       },
       onToken: (ev: TokenEvent, fullText: string, rawLine: string) => {
+        if (controller.signal.aborted) return;
         collectedTokens.push(ev);
         collectedSse.push(rawLine);
         updateMessage(convId, asstId, {
@@ -390,6 +406,8 @@ export function ChatPage({
         totalLatencyMs: number;
         rawEvent: string;
       }) => {
+        if (controller.signal.aborted) return;
+        step('done', collectedTokens.length + ' tokens');
         collectedSse.push(result.rawEvent);
         const genCount = collectedTokens.length;
         const tokS = result.generationMs > 0 && genCount > 0 ? genCount / (result.generationMs / 1000) : null;
@@ -432,6 +450,9 @@ export function ChatPage({
         setBackdropActivity('idle');
       },
       onError: (msg: string, technical?: string) => {
+        if (controller.signal.aborted) return;
+        step('error');
+        resetTimer.current = window.setTimeout(() => setBackdropActivity('idle'), 2400);
         updateMessage(convId, asstId, {
           status: 'error',
           errorMessage: msg,
@@ -439,13 +460,13 @@ export function ChatPage({
         });
         abortRef.current = null;
         setStreamingMsgId(null);
-        setBackdropActivity('error');
-        window.setTimeout(() => setBackdropActivity('idle'), 2400);
+
         pushToast('Generation error', 'error', msg);
       },
     };
 
     if (isLive) {
+      if (decision.mode) step(decision.mode, decision.contextualQuery ? 'Follow-up' : undefined);
       let prepared;
       try {
         prepared = await prepareQuestion(trimmed, controller.signal, decision.mode, decision.contextualQuery,
@@ -456,10 +477,14 @@ export function ChatPage({
         return;
       }
       if (controller.signal.aborted) return;
-      if (prepared.sources) updateMessage(convId, asstId, { sources: prepared.sources });
+      if (prepared.sources && decision.mode) {
+        step('evidence', evidenceSummary(prepared.sources, decision.mode));
+        updateMessage(convId, asstId, { sources: prepared.sources });
+      }
       await streamGenerate(apiBase, prepared.prompt, params, controller.signal, callbacks, history);
     } else {
       updateMessage(convId, asstId, { searchMode: undefined, contextualQuery: undefined, autoSearchReason: undefined });
+      step('replay');
       await streamRecordedReplay(trimmed, controller.signal, callbacks);
     }
   };
@@ -685,6 +710,7 @@ export function ChatPage({
                       <InferaLogo size={24} glow={isStreaming} />
                     </div>
                     <div className="min-w-0 flex-1">
+                      {msg.trace && <ExecutionTrace trace={msg.trace} />}
                       {msg.status === 'error' ? (
                         <div className="rounded-[14px] border border-[rgba(251,113,133,0.42)] bg-[var(--error-soft)] p-3.5 text-sm space-y-2 backdrop-blur-md">
                           <div className="flex items-center gap-2 font-medium text-[var(--error)]">
@@ -725,8 +751,8 @@ export function ChatPage({
                             )}
                             {msg.status === 'sending' && <Badge tone="info">{msg.searchMode && !msg.sources ? (msg.searchMode === 'web' ? 'Searching pages…' : 'Searching Wikipedia…') : 'Sending…'}</Badge>}
                             {msg.status === 'queued' && <Badge tone="warning">Queued…</Badge>}
-                            {msg.status === 'prefill' && <Badge tone="accent">Prefill KV…</Badge>}
-                            {msg.status === 'generating' && <Badge tone="teal" dot pulse>Streaming</Badge>}
+                            {msg.status === 'prefill' && <Badge tone="accent">Awaiting first token…</Badge>}
+                            {msg.status === 'generating' && <Badge tone="teal" dot pulse>{msg.trace?.replay ? 'Replay' : 'Streaming'}</Badge>}
                             {msg.status === 'stopped' && <Badge tone="warning">Stopped</Badge>}
                             {msg.status === 'length' && <Badge tone="warning">Max length</Badge>}
                             {settings.showTimestamps && (
@@ -752,7 +778,7 @@ export function ChatPage({
                           ) : (
                             <div className="flex items-center gap-2 py-1 text-xs text-[var(--text-muted)]">
                               <span className="h-2 w-2 rounded-full bg-[var(--accent)] animate-infera-cursor" />
-                              <span>{msg.status === 'stopped' ? 'Stopped' : msg.searchMode && !msg.sources ? 'Finding relevant passages…' : msg.status === 'prefill' ? 'Prefilling prompt KV cache…' : 'Waiting for first token…'}</span>
+                              <span>{msg.status === 'stopped' ? 'Stopped' : msg.searchMode && !msg.sources ? 'Finding relevant passages…' : msg.trace?.replay ? 'Playing recording…' : 'Waiting for first token…'}</span>
                             </div>
                           )}
 

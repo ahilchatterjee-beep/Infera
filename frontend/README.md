@@ -111,3 +111,13 @@ end a long request early. The inspector shows normalized events and browser timi
 including grouped token updates and queue time. Server telemetry is
 unavailable. To verify live recall set `INFERA_TEST_SPACE=1` before
 running `npm test`. Local builds continue to use the FastAPI adapter.
+
+## Chat execution trace
+
+Expand Execution on an assistant message for elapsed browser timestamps.
+The cockpit HUD mirrors the latest answer. Search and page reading share
+one request. Counts describe returned evidence. Waiting for the first token
+includes any backend queueing and processing, without assuming when model
+prefill begins. Core motion is an illustration. Recorded replies are labeled
+Replay and never claim live inference. Trace events contain stage names,
+elapsed times and aggregate counts, with no copies of prompt or page text.
