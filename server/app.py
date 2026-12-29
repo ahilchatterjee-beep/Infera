@@ -20,6 +20,7 @@ from engine.config import (
 )
 from engine.inference import Engine, PromptTooLong
 from engine.sampling import Sampling
+from server.retrieval import router as retrieval_router
 
 
 class Turn(BaseModel):
@@ -100,6 +101,7 @@ def create_app(factory=None, *, ui_dist=UI_DIST):
             await asyncio.to_thread(engine.close)
 
     api = FastAPI(lifespan=lifespan)
+    api.include_router(retrieval_router)
 
     @api.get("/api/health", include_in_schema=False)
     @api.get("/health")
