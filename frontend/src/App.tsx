@@ -5,6 +5,7 @@ import { StatusBar } from './components/layout/StatusBar';
 import { TopBar } from './components/layout/TopBar';
 import { CommandPalette } from './components/overlays/CommandPalette';
 import { ShortcutsModal } from './components/overlays/ShortcutsModal';
+import { RightSpatialHud } from './components/orbital/RightSpatialHud';
 import { BenchmarksPage } from './pages/BenchmarksPage';
 import { ChatPage } from './pages/ChatPage';
 import { DashboardPage } from './pages/DashboardPage';
@@ -52,6 +53,7 @@ function InferaShell() {
         <TopBar />
         <div className="flex min-h-0 flex-1 overflow-hidden">
           <main className="min-w-0 flex-1 overflow-hidden">{renderSection()}</main>
+          {activeSection === 'chat' && <RightSpatialHud />}
           <GenerationDrawer />
         </div>
         <StatusBar />
