@@ -14,6 +14,12 @@ export function decideSearch(preference: SearchPreference, input: string): Searc
   const text = input.trim().toLowerCase().replaceAll('’', "'");
   if (!text) return { reason: 'No question yet' };
   if (text.length > 500) return { reason: 'Over the 500-character search limit' };
+  if (/^(?:(?:hi|hello|hey)[,!\s]+)?how (?:are you|is it going)(?: doing)?(?: today| right now)?[?!. ]*$/.test(text)) {
+    return { reason: 'Conversation' };
+  }
+  if (/\b(?:no need to|do not|don't|never|without|avoid)\s+(?:go(?:ing)? online|look(?:ing)? (?:this|it) up|check(?:ing)? online|us(?:e|ing) (?:any )?external (?:tools|resources))\b/.test(text)) {
+    return { reason: 'Search excluded by request' };
+  }
   if (/\b(?:(?:do not|don't|never|avoid|without|no|skip)\s+(?:(?:use|using)\s+)?(?:a |the |any )?(?:web |internet |online )?(?:search\w*|brows\w*|look\w* up|web|internet|online|external sources|tools)|offline only|from memory only|search off|without going online)\b/.test(text)) {
     return { reason: 'Search excluded by request' };
   }
@@ -33,6 +39,10 @@ export function decideSearch(preference: SearchPreference, input: string): Searc
     return { mode: 'web', reason: 'Time-sensitive question' };
   }
   if (/\b(?:weather (?:in|for|forecast)|(?:is|will it be) (?:raining|snowing) in|(?:stock|crypto|gold|bitcoin) prices?|forecast for|exchange rate|share price|market cap|price of|how much (?:is|does)\b.*\bcost|who (?:won|leads|is (?:the )?(?:president|ceo|prime minister|governor|mayor))|(?:flight|train) status|(?:release|launch) date|opening hours)\b/.test(text)) {
+    return { mode: 'web', reason: 'Information that can change' };
+  }
+  if (/^(?:(?:what(?:'s| is)|show me) (?:the )?)?(?:news|headlines|weather|(?:[\p{L} ]+ )?weather forecast)[?!.\s]*$/u.test(text) ||
+      /\b(?:new releases?|what(?:'s| is) new (?:in|with)|who (?:runs|owns)|(?:is|are) .+ still (?:available|open|supported))\b/.test(text)) {
     return { mode: 'web', reason: 'Information that can change' };
   }
   return { reason: 'No web lookup needed' };

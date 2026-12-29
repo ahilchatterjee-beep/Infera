@@ -69,3 +69,10 @@ export function groundedPrompt(question: string, sources: Passage[]) {
     'Question: ' + question,
   ].join('\n');
 }
+
+export async function prepareQuestion(question: string, signal: AbortSignal, mode?: SearchMode) {
+  signal.throwIfAborted();
+  if (!mode) return { prompt: question, sources: undefined };
+  const sources = await retrieve(question, signal, mode);
+  return { prompt: groundedPrompt(question, sources), sources };
+}

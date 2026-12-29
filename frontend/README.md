@@ -58,8 +58,19 @@ POST JSON `{"question":"Who designed the Eiffel Tower?"}` to `/api/retrieve`
 on a preview to check English Wikipedia retrieval. Only search keywords
 go to Wikipedia. The function keeps no index and uses no API key.
 
-Hosted Chat starts with **Search off**. Select **Web search** or **Wikipedia**
-before sending a question. Retry and Regenerate use the current selection.
+Hosted Chat defaults to **Auto**. English rules in the hosted browser app
+preview whether the draft needs web search. The decision uses no GPU, network
+request or chat history. Sending a question about changing facts, recent
+events or requested sources can send that question to Hydrafetch. Ordinary
+chat and writing tasks generally go straight to Qwen2. The rules can miss
+intent or private content. Avoid sensitive inputs. **Search off** disables
+retrieval, while **Web search** and **Wikipedia** force the selected source.
+All modes still send the prompt and recent history to the Space.
+
+The selection is saved with other settings when local history is enabled.
+Edits, Retry and Regenerate use the current selection and submitted question.
+Each Auto reply records its decision. A failed search shows an error so you
+can retry or change modes. Local FastAPI and replay builds do not use Auto.
 Name the subject in each question (500 characters maximum). Search receives
 no previous turns. Web mode posts `{"mode":"web","question":"NASA solar eclipse","readPages":true}`
 to the same function, which sends the current question to

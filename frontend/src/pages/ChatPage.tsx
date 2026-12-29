@@ -1,5 +1,6 @@
 import { spaceMode } from '../api/space';
-import { citationParts, groundedPrompt, retrieve, SearchError, sourceLink, type SearchMode, type Passage } from '../api/retrieval';
+import { citationParts, prepareQuestion, SearchError, sourceLink, type SearchMode, type Passage } from '../api/retrieval';
+import { decideSearch, type SearchPreference } from '../api/searchDecision';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { INPUT_TOKENS, MESSAGE_CHARS, charLabel, inputLabel } from '../api/contextLimits';
 import ReactMarkdown from 'react-markdown';
@@ -205,6 +206,7 @@ export function ChatPage() {
     setConversationDraft,
     params,
     settings,
+    updateSettings,
     connectionStatus,
     serverMetrics,
     apiBase,
@@ -217,7 +219,8 @@ export function ChatPage() {
   const { pushToast } = useToast();
 
   const [input, setInput] = useState(activeConversation?.draft ?? '');
-  const [searchMode, setSearchMode] = useState<SearchMode | undefined>();
+  const preference = spaceMode ? settings.searchPreference : 'off';
+  const preview = useMemo(() => decideSearch(preference, input), [preference, input]);
   const [streamingMsgId, setStreamingMsgId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [editingMsgId, setEditingMsgId] = useState<string | null>(null);
@@ -298,6 +301,8 @@ export function ChatPage() {
   const runPrompt = async (promptText: string, replaceAt?: number) => {
     const trimmed = promptText.trim();
     if (!trimmed || trimmed.length > MESSAGE_CHARS || streamingMsgId) return;
+    // Edits, starter prompts and retries may differ from the current draft.
+    const decision = decideSearch(preference, trimmed);
 
     const convId = activeConversationId || createConversation();
     const history = chatHistory(messages, replaceAt);
@@ -318,7 +323,8 @@ export function ChatPage() {
     const asstMsg: ChatMessage = {
       id: asstId,
       role: 'assistant',
-      searchMode,
+      searchMode: decision.mode,
+      autoSearchReason: preference === 'auto' ? decision.reason : undefined,
       content: '',
       createdAt: new Date().toISOString(),
       status: 'sending',
@@ -420,20 +426,17 @@ export function ChatPage() {
     };
 
     if (isLive) {
-      let prompt = trimmed;
-      if (searchMode) {
-        try {
-          const sources = await retrieve(trimmed, controller.signal, searchMode);
-          if (controller.signal.aborted) return;
-          updateMessage(convId, asstId, { sources });
-          prompt = groundedPrompt(trimmed, sources);
-        } catch (error) {
-          if (!controller.signal.aborted) callbacks.onError(
-            error instanceof SearchError ? error.message : 'Search failed. Please retry.');
-          return;
-        }
+      let prepared;
+      try {
+        prepared = await prepareQuestion(trimmed, controller.signal, decision.mode);
+      } catch (error) {
+        if (!controller.signal.aborted) callbacks.onError(
+          error instanceof SearchError ? error.message : 'Search failed. Please retry.');
+        return;
       }
-      await streamGenerate(apiBase, prompt, params, controller.signal, callbacks, history);
+      if (controller.signal.aborted) return;
+      if (prepared.sources) updateMessage(convId, asstId, { sources: prepared.sources });
+      await streamGenerate(apiBase, prepared.prompt, params, controller.signal, callbacks, history);
     } else {
       await streamRecordedReplay(trimmed, controller.signal, callbacks);
     }
@@ -625,6 +628,11 @@ export function ChatPage() {
                       <div className="mb-1.5 flex flex-wrap items-center gap-2">
                         <span className="text-[13px] font-semibold text-[var(--text-primary)]">Infera</span>
                         <span className="font-mono text-[11px] text-[var(--text-muted)]">Qwen2-0.5B-Instruct</span>
+                        {msg.autoSearchReason && (
+                          <span className="text-[11px] text-[var(--text-secondary)]" title={msg.autoSearchReason}>
+                            Auto · {msg.searchMode === 'web' ? 'Web search' : 'No search'}
+                          </span>
+                        )}
                         {msg.status === 'sending' && <Badge tone="info">{msg.searchMode && !msg.sources ? (msg.searchMode === 'web' ? 'Searching and reading pages…' : 'Searching Wikipedia…') : 'Sending request…'}</Badge>}
                         {msg.status === 'queued' && <Badge tone="warning">Waiting in queue…</Badge>}
                         {msg.status === 'prefill' && <Badge tone="accent">Processing prompt…</Badge>}
@@ -864,10 +872,11 @@ export function ChatPage() {
             <div className="flex flex-wrap items-center justify-between gap-2 px-3 pb-2.5">
               <div className="flex flex-wrap items-center gap-1.5">
                 {spaceMode && (
-                  <select aria-label="Search source" disabled={!!streamingMsgId} value={searchMode ?? ''}
-                    onChange={e => setSearchMode((e.target.value || undefined) as SearchMode | undefined)}
+                  <select aria-label="Search source" disabled={!!streamingMsgId} value={preference}
+                    onChange={e => updateSettings({ searchPreference: e.target.value as SearchPreference })}
                     className="cursor-pointer rounded-full border border-[var(--border)] bg-[var(--surface-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-primary)]">
-                    <option value="">Search off</option>
+                    <option value="auto">Auto</option>
+                    <option value="off">Search off</option>
                     <option value="web">Web search</option>
                     <option value="wikipedia">Wikipedia</option>
                   </select>
@@ -925,8 +934,14 @@ export function ChatPage() {
           </div>
 
           <p className="text-center text-[10.5px] text-[var(--text-muted)]">
-            {searchMode === 'web' && 'Vercel sends your question (500 characters max) to Hydrafetch and requests up to two pages. Shared free limits apply. '}
-            {searchMode === 'wikipedia' && 'Name the topic in each question (500 characters max). Vercel sends keywords to English Wikipedia. '}
+            {preference === 'auto' && (
+              <span role="status" className="block text-[11.5px] text-[var(--text-secondary)]">
+                {input.trim() ? `${preview.mode ? 'Will search the web' : 'No web search'} · ${preview.reason}`
+                  : 'Auto may send your question to Hydrafetch for current facts or sources.'}
+              </span>
+            )}
+            {preview.mode === 'web' && 'Vercel sends your question (500 characters max) to Hydrafetch and requests up to two pages. Shared free limits apply. '}
+            {preview.mode === 'wikipedia' && 'Name the topic in each question (500 characters max). Vercel sends keywords to English Wikipedia. '}
             {spaceMode ? 'Free ZeroGPU · Prompts and recent turns go to Hugging Face. Avoid sensitive information. Queues and daily limits apply. ' : publicOrigin && 'Public demo · Prompts and recent turns go to a shared server. Avoid sensitive information. '}
             {connectionStatus === 'connected'
               ? contextEstimate >= INPUT_TOKENS && historyEstimate > 0

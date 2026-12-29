@@ -66,6 +66,7 @@ export type MessageStatus =
   | 'disconnected';
 
 export interface ChatMessage {
+  autoSearchReason?: string;
   searchMode?: import('../api/retrieval').SearchMode;
   sources?: import('../api/retrieval').Passage[];
   id: string;
@@ -120,6 +121,7 @@ export interface PlaygroundExperiment {
 }
 
 export interface AppSettings {
+  searchPreference: import('../api/searchDecision').SearchPreference;
   theme: ThemeMode;
   fontScale: number;
   chatMaxWidth: 'narrow' | 'standard' | 'wide';
