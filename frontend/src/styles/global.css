@@ -444,3 +444,14 @@ input[type='range'].infera-slider:disabled {
   overflow-y: hidden;
   padding: 0.4em 0;
 }
+
+.vision-scan {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
+  animation: vision-read 1s ease-in-out infinite alternate;
+}
+@keyframes vision-read { to { transform: translateY(38px); } }
+@media (prefers-reduced-motion: reduce) { .vision-scan { animation: none; } }

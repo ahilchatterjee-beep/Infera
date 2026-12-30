@@ -121,3 +121,11 @@ includes any backend queueing and processing, without assuming when model
 prefill begins. Core motion is an illustration. Recorded replies are labeled
 Replay and never claim live inference. Trace events contain stage names,
 elapsed times and aggregate counts, with no copies of prompt or page text.
+
+### Images in Chat
+
+Attach, paste or drop one PNG, JPEG or WebP (8 MiB, 24 MP maximum). The browser downloads COCO-SSD Lite MobileNet and Tesseract English assets on demand. No API key or extra server is needed. The first run needs internet and can be slow. The scanner and timeline reflect observed processing stages.
+
+The browser keeps the original file local. Detection labels and OCR text (up to 10,000 characters) are stored with the conversation. Up to 12 ranked text chunks and object labels go to the configured Qwen2 endpoint. Responses can also enter chat history. Ask about “the image” to retrieve from the latest image again. Auto skips search for attachments. For combined web evidence, select Web search or Wikipedia and type a specific topic. Only the normal text query enters search.
+
+This is text-mediated retrieval. Common object labels and English OCR can miss details or produce errors. Qwen2 cannot inspect pixels, infer chart geometry or independently verify [Image] claims. Inspect the evidence disclosure under the question. If neither engine finds evidence, generation stops.

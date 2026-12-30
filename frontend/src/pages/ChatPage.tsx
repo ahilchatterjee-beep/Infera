@@ -1,4 +1,6 @@
 import { ExecutionTrace } from '../components/orbital/ExecutionTrace';
+import { analyze, validateImage, selectVisual, visualPrompt } from '../api/vision';
+import { ImagePlus } from 'lucide-react';
 import { startExecution, evidenceSummary } from '../api/execution';
 import { spaceMode } from '../api/space';
 import { citationParts, prepareQuestion, SearchError, sourceLink, type SearchMode, type Passage } from '../api/retrieval';
@@ -238,6 +240,15 @@ export function ChatPage({
   const { pushToast } = useToast();
 
   const [input, setInput] = useState(activeConversation?.draft ?? '');
+  const [image, setImage] = useState<File>();
+  const [thumbnail, setThumbnail] = useState('');
+  const picker = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!image) { setThumbnail(''); return; }
+    const url = URL.createObjectURL(image);
+    setThumbnail(url);
+    return () => URL.revokeObjectURL(url);
+  }, [image]);
   const searchAvailable = spaceMode || !publicOrigin;
   const preference = searchAvailable ? settings.searchPreference : 'off';
   const preview = useMemo(() => decideTurn(preference, input, activeConversation?.messages ?? []),
@@ -260,6 +271,7 @@ export function ChatPage({
   const autoScrollRef = useRef(true);
 
   useEffect(() => {
+    setImage(undefined);
     setInput(activeConversation?.draft ?? '');
   }, [activeConversationId]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -323,10 +335,25 @@ export function ChatPage({
     setBackdropActivity('idle');
   };
 
+  function attach(files: FileList) {
+    if (streamingMsgId || abortRef.current) return;
+    try {
+      if (files.length !== 1) throw Error('Choose one image at a time.');
+      validateImage(files[0]);
+      setImage(files[0]);
+      textareaRef.current?.focus();
+    } catch (error) { pushToast('Attachment', 'error', String(error)); }
+  }
+
   const runPrompt = async (promptText: string, replaceAt?: number) => {
-    const trimmed = promptText.trim();
+    const file = replaceAt === undefined ? image : undefined;
+    const trimmed = promptText.trim() || (file ? 'Describe the detected objects and transcribe visible text.' : '');
     if (!trimmed || trimmed.length > MESSAGE_CHARS || streamingMsgId) return;
-    const decision = decideTurn(preference, trimmed, messages, replaceAt);
+    const previous = messages.slice(0, replaceAt).reverse().find(m => m.imageEvidence);
+    const stored = replaceAt !== undefined ? messages[replaceAt].imageEvidence : undefined;
+    const evidence = stored ?? (!file && /\b(image|photo|picture|screenshot|ocr|attachment|in it|that text)\b/i.test(trimmed)
+      ? previous?.imageEvidence : undefined);
+    const decision = decideTurn((file || evidence) && preference === 'auto' ? 'off' : preference, trimmed, messages, replaceAt);
 
     const convId = activeConversationId || createConversation();
     const history = chatHistory(messages, replaceAt);
@@ -348,7 +375,7 @@ export function ChatPage({
       id: asstId,
       role: 'assistant',
       searchMode: decision.mode,
-      searchDisabled: preference === 'off',
+      searchDisabled: preference === 'off' || (!!(file || evidence) && preference === 'auto'),
       contextualQuery: decision.contextualQuery,
       autoSearchReason: preference === 'auto' ? decision.reason : undefined,
       content: '',
@@ -465,7 +492,33 @@ export function ChatPage({
       },
     };
 
+    if (!isLive && (file || evidence)) {
+      callbacks.onError('Connect to a live backend for image questions.');
+      return;
+    }
     if (isLive) {
+      let visual = evidence;
+      if (file) {
+        try {
+          const timeout = AbortSignal.timeout(90000);
+          const signal = AbortSignal.any([controller.signal, timeout]);
+          visual = await Promise.race([
+            analyze(file, signal, step),
+            new Promise<never>((_, reject) => signal.addEventListener('abort',
+              () => reject(Error('Image processing timed out. Check your connection and retry.')), {once:true})),
+          ]);
+          controller.signal.throwIfAborted();
+          setImage(current => current === file ? undefined : current);
+        } catch (error) {
+          if (!controller.signal.aborted) callbacks.onError(error instanceof Error ? error.message : 'Image processing failed.');
+          return;
+        }
+      }
+      const selected = visual && selectVisual(visual, trimmed);
+      if (selected) {
+        step('visual', selected.objects.length + ' detections · ' + selected.lines.length + ' excerpts');
+        updateMessage(convId, userMsg.id, { imageEvidence: visual, imageContext: selected });
+      }
       if (decision.mode) step(decision.mode, decision.contextualQuery ? 'Follow-up' : undefined);
       let prepared;
       try {
@@ -481,7 +534,12 @@ export function ChatPage({
         step('evidence', evidenceSummary(prepared.sources, decision.mode));
         updateMessage(convId, asstId, { sources: prepared.sources });
       }
-      await streamGenerate(apiBase, prepared.prompt, params, controller.signal, callbacks, history);
+      const prompt = selected ? visualPrompt(prepared.prompt, selected) : prepared.prompt;
+      if (prompt.length > MESSAGE_CHARS) {
+        callbacks.onError('Shorten the question to leave space for evidence.');
+        return;
+      }
+      await streamGenerate(apiBase, prompt, params, controller.signal, callbacks, history);
     } else {
       updateMessage(convId, asstId, { searchMode: undefined, contextualQuery: undefined, autoSearchReason: undefined });
       step('replay');
@@ -516,7 +574,14 @@ export function ChatPage({
   const assistantStatsList = messages.filter((m) => m.role === 'assistant' && m.stats).map((m) => m.stats!);
 
   return (
-    <div className="relative flex h-full flex-col overflow-hidden">
+    <div className="relative flex h-full flex-col overflow-hidden"
+      onDragOver={e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); }}
+      onDrop={e => {
+        if (e.dataTransfer.files.length) { e.preventDefault(); attach(e.dataTransfer.files); }
+      }}
+      onPaste={e => {
+        if (e.clipboardData.files.length) { e.preventDefault(); attach(e.clipboardData.files); }
+      }}>
       {/* Offline / Disconnected Banner */}
       {connectionStatus === 'disconnected' && (
         <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--info-soft)]/80 px-4 py-1.5 text-xs text-[var(--text-primary)] backdrop-blur-md">
@@ -666,6 +731,10 @@ export function ChatPage({
                               </span>
                             </div>
                             <p className="whitespace-pre-wrap">{msg.content}</p>
+                            {msg.imageContext && <details className="mt-2 text-xs">
+                              <summary className="cursor-pointer text-[var(--accent)]">Image · evidence sent to Qwen2 {msg.imageEvidence?.warnings.join(' · ')}</summary>
+                              <p className="whitespace-pre-wrap break-words">{[...msg.imageContext.objects, ...msg.imageContext.lines].join('\n')}</p>
+                            </details>}
                           </div>
                           <div className="mt-1 flex items-center gap-1.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                             {settings.showTimestamps && (
@@ -1026,6 +1095,22 @@ export function ChatPage({
               {/* Center Prompt Matrix + Inline Transmit + Sleek Waveform */}
               <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="flex items-end gap-2 rounded-[14px] border border-[var(--border-strong)]/80 bg-[var(--code-bg)]/90 px-2.5 py-1.5 focus-within:border-[var(--accent)] focus-within:shadow-[var(--glow-cyan)] transition-all">
+                  <input hidden type="file" ref={picker} accept="image/png,image/jpeg,image/webp"
+                    onChange={e => {
+                      if (e.target.files?.length) attach(e.target.files);
+                      e.target.value = '';
+                    }} />
+                  <button type="button" aria-label="Attach image" disabled={!!streamingMsgId}
+                    title="Attach, paste or drop a PNG, JPEG or WebP (8 MB max)"
+                    className="shrink-0 rounded-lg p-2 text-[var(--accent)] hover:bg-[var(--surface)]"
+                    onClick={() => picker.current?.click()}><ImagePlus size={18} /></button>
+                  {image && <button type="button" aria-label="Remove image" disabled={!!streamingMsgId}
+                    className="relative shrink-0 overflow-hidden rounded-md border border-[var(--accent)]"
+                    onClick={() => setImage(undefined)}>
+                    {thumbnail && <img src={thumbnail} alt="Attachment" className="size-10 object-cover"/>}
+                    {streamingMsgId ? <span className="vision-scan" /> :
+                      <span className="absolute right-0 top-0 bg-black/80 px-1 text-xs text-white">×</span>}
+                  </button>}
                   <textarea
                     ref={textareaRef}
                     rows={1}
@@ -1059,7 +1144,7 @@ export function ChatPage({
                       variant="primary"
                       size="xs"
                       className="shrink-0"
-                      disabled={!input.trim() || overCharLimit}
+                      disabled={(!input.trim() && !image) || overCharLimit}
                       onClick={() => void runPrompt(input)}
                       rightIcon={<ArrowUp className="h-3 w-3" />}
                     >
@@ -1200,14 +1285,15 @@ export function ChatPage({
 
             {/* Preserved exact status / privacy / routing guidance */}
             <p className="mt-1.5 text-center text-[10px] text-[var(--text-muted)] leading-tight">
+              {image && <span className="block">Browser detection + English OCR · observations saved in chat and sent to Qwen2. First use downloads model files.</span>}
               {preference === 'auto' && (
                 <span role="status" className="block text-[10.5px] text-[var(--text-secondary)]">
-                  {input.trim()
+                  {image ? 'Auto skips web for image attachments.' : input.trim()
                     ? `${preview.mode ? 'Will search the web' : 'No web search'} · ${preview.reason}`
                     : 'Auto may search with topic words from recent questions in this chat.'}
                 </span>
               )}
-              {preview.contextualQuery && (
+              {!image && preview.contextualQuery && (
                 <span role="status" className="block break-words text-[10.5px] text-[var(--accent-hover)]">
                   Follow-up query · {preview.contextualQuery}
                 </span>
