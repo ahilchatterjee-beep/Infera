@@ -683,3 +683,49 @@ test('stopping vision prevents false OCR and generation events', () => {
   step('vision'); step('stopped'); step('ocr'); step('decoding');
   assert.deepEqual(stages, [['routing','waiting'],['vision','retrieving'],['stopped','idle']]);
 });
+
+test('mixed search uses an explicit text topic and keeps both kinds of evidence', () => {
+  assert.equal(vision.visualTopic('Ada Lovelace: describe this photo'), 'Ada Lovelace');
+  assert.equal(vision.visualTopic('What is in this photo?'), undefined);
+  const prompt = vision.visualPrompt('Who?', {objects:['person 88%'],lines:['sign']},
+    [{title:'Sample', excerpt:'Article text',id:123}]);
+  assert.match(prompt, /\[1\] Sample: Article text/);
+  assert.match(prompt, /person 88%/);
+  assert.match(prompt, /sign/);
+  assert.match(prompt, /Question: Who\?/);
+});
+
+test('dark screenshot badges invert locally without changing a light page', () => {
+  const pixels = new Uint8ClampedArray(100*50*4);
+  for (let y=10;y<25;y++) pixels.fill(255, (100*y+10)*4, (100*y+42)*4);
+  const ink = (100*14+23)*4;
+  pixels.fill(0, ink, ink+3);
+  vision.normalizeBadges(pixels,100,50);
+  assert.equal(pixels[ink],255);
+  assert.equal(pixels[ink-4],0);
+  assert.equal(pixels[0],0);
+  pixels.fill(255);
+  vision.normalizeBadges(pixels,100,50);
+  assert.ok(pixels.every(c => c===255));
+});
+
+test('unique OCR badge values are preserved and ambiguous ones stay available', () => {
+  const q='Which plan is marked Basic?';
+  const lines=['Basic plans','Team (Basic)'];
+  assert.match(vision.visualPrompt(q,{objects:[],lines}), /"value":"Team"/);
+  lines.push('Studio Basic');
+  const prompt=vision.visualPrompt(q,{objects:[],lines});
+  assert.match(prompt,/Team/);
+  assert.match(prompt,/Studio/);
+});
+
+test('animal cross-check combines breed probabilities and abstains on weak evidence', () => {
+  const scores = new Float32Array(1000);
+  scores[151] = 0.42;
+  assert.equal(vision.petVote(scores), undefined);
+  scores[268] = 0.27;
+  assert.equal(vision.petVote(scores), 'dog');
+  scores.fill(0);
+  scores[281] = 0.7;
+  assert.equal(vision.petVote(scores), 'cat');
+});

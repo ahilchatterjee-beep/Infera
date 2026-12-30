@@ -1,5 +1,5 @@
 import { ExecutionTrace } from '../components/orbital/ExecutionTrace';
-import { analyze, validateImage, selectVisual, visualPrompt } from '../api/vision';
+import { analyze, validateImage, selectVisual, visualTopic, visualPrompt } from '../api/vision';
 import { ImagePlus } from 'lucide-react';
 import { startExecution, evidenceSummary } from '../api/execution';
 import { spaceMode } from '../api/space';
@@ -522,8 +522,8 @@ export function ChatPage({
       if (decision.mode) step(decision.mode, decision.contextualQuery ? 'Follow-up' : undefined);
       let prepared;
       try {
-        prepared = await prepareQuestion(trimmed, controller.signal, decision.mode, decision.contextualQuery,
-          spaceMode ? '/api' : apiBase);
+        prepared = await prepareQuestion(trimmed, controller.signal, decision.mode,
+          (selected && visualTopic(trimmed)) || decision.contextualQuery, spaceMode ? '/api' : apiBase);
       } catch (error) {
         if (!controller.signal.aborted) callbacks.onError(
           error instanceof SearchError ? error.message : 'Search failed. Please retry.');
@@ -534,7 +534,7 @@ export function ChatPage({
         step('evidence', evidenceSummary(prepared.sources, decision.mode));
         updateMessage(convId, asstId, { sources: prepared.sources });
       }
-      const prompt = selected ? visualPrompt(prepared.prompt, selected) : prepared.prompt;
+      const prompt = selected ? visualPrompt(trimmed, selected, prepared.sources) : prepared.prompt;
       if (prompt.length > MESSAGE_CHARS) {
         callbacks.onError('Shorten the question to leave space for evidence.');
         return;
@@ -732,7 +732,7 @@ export function ChatPage({
                             </div>
                             <p className="whitespace-pre-wrap">{msg.content}</p>
                             {msg.imageContext && <details className="mt-2 text-xs">
-                              <summary className="cursor-pointer text-[var(--accent)]">Image · evidence sent to Qwen2 {msg.imageEvidence?.warnings.join(' · ')}</summary>
+                              <summary className="cursor-pointer text-[var(--accent)]">Image · retrieved evidence {msg.imageEvidence?.warnings.join(' · ')}</summary>
                               <p className="whitespace-pre-wrap break-words">{[...msg.imageContext.objects, ...msg.imageContext.lines].join('\n')}</p>
                             </details>}
                           </div>
