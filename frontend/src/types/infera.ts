@@ -66,6 +66,8 @@ export type MessageStatus =
   | 'disconnected';
 
 export interface ChatMessage {
+  imageEvidence?: import('../api/vision').VisualEvidence;
+  imageContext?: ReturnType<typeof import('../api/vision').selectVisual>;
   trace?: import('../api/execution').Trace;
   contextualQuery?: string;
   searchDisabled?: boolean;
