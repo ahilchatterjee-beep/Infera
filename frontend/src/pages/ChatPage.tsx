@@ -1,5 +1,6 @@
+import { citeVisualAnswer, citationText } from '../api/visualCitations';
 import { ExecutionTrace } from '../components/orbital/ExecutionTrace';
-import { analyze, validateImage, selectVisual, visualPrompt } from '../api/vision';
+import { analyze, validateImage, selectVisual, visualTopic, visualPrompt } from '../api/vision';
 import { ImagePlus } from 'lucide-react';
 import { startExecution, evidenceSummary } from '../api/execution';
 import { spaceMode } from '../api/space';
@@ -159,6 +160,34 @@ function ResponseStatsBar({
       )}
     </div>
   );
+}
+
+function VisualAnswer({ answer, imageId }: {
+  answer: ReturnType<typeof citeVisualAnswer>; imageId: string;
+}) {
+  return <div className="space-y-2 break-words text-sm leading-relaxed">
+    {answer.rows.map((row, index) => (
+      <p key={index} className={row.related ? 'border-l-2 border-[var(--accent)] pl-3 text-xs' : ''}>
+        {!row.reference && <span className="text-xs text-[var(--text-muted)]">Unverified · </span>}
+        {row.related && (row.href ? 'Related excerpt · ' : 'Image evidence · ')}
+        {row.text}{' '}
+        {row.href ? <a className="underline text-[var(--accent)]" href={row.href}
+          target="_blank" rel="noopener noreferrer" title={new URL(row.href).hostname}>{row.reference}</a>
+          : row.reference && <button className="underline text-[var(--accent)]"
+            onClick={() => {
+              const panel = document.getElementById(imageId);
+              if (panel instanceof HTMLDetailsElement) {
+                panel.open = true;
+                panel.querySelector('summary')?.focus();
+                panel.scrollIntoView({block: 'nearest'});
+              }
+            }}>{row.reference}</button>}
+      </p>
+    ))}
+    {answer.unverified && <p className="text-xs text-[var(--text-muted)]">
+      Check uncited claims against the sources. Related excerpts may only partially match.
+    </p>}
+  </div>;
 }
 
 function SourcedAnswer({ content, sources, mode, streaming }: {
@@ -522,8 +551,8 @@ export function ChatPage({
       if (decision.mode) step(decision.mode, decision.contextualQuery ? 'Follow-up' : undefined);
       let prepared;
       try {
-        prepared = await prepareQuestion(trimmed, controller.signal, decision.mode, decision.contextualQuery,
-          spaceMode ? '/api' : apiBase);
+        prepared = await prepareQuestion(trimmed, controller.signal, decision.mode,
+          (selected && visualTopic(trimmed)) || decision.contextualQuery, spaceMode ? '/api' : apiBase);
       } catch (error) {
         if (!controller.signal.aborted) callbacks.onError(
           error instanceof SearchError ? error.message : 'Search failed. Please retry.');
@@ -534,7 +563,7 @@ export function ChatPage({
         step('evidence', evidenceSummary(prepared.sources, decision.mode));
         updateMessage(convId, asstId, { sources: prepared.sources });
       }
-      const prompt = selected ? visualPrompt(prepared.prompt, selected) : prepared.prompt;
+      const prompt = selected ? visualPrompt(trimmed, selected, prepared.sources) : prepared.prompt;
       if (prompt.length > MESSAGE_CHARS) {
         callbacks.onError('Shorten the question to leave space for evidence.');
         return;
@@ -731,8 +760,8 @@ export function ChatPage({
                               </span>
                             </div>
                             <p className="whitespace-pre-wrap">{msg.content}</p>
-                            {msg.imageContext && <details className="mt-2 text-xs">
-                              <summary className="cursor-pointer text-[var(--accent)]">Image · evidence sent to Qwen2 {msg.imageEvidence?.warnings.join(' · ')}</summary>
+                            {msg.imageContext && <details id={'evidence-' + msg.id} className="mt-2 text-xs">
+                              <summary className="cursor-pointer text-[var(--accent)]">Image · retrieved evidence {msg.imageEvidence?.warnings.join(' · ')}</summary>
                               <p className="whitespace-pre-wrap break-words">{[...msg.imageContext.objects, ...msg.imageContext.lines].join('\n')}</p>
                             </details>}
                           </div>
@@ -770,6 +799,11 @@ export function ChatPage({
 
                 // Assistant Response Pavilion
                 const isStreaming = msg.status === 'sending' || msg.status === 'prefill' || msg.status === 'generating' || msg.status === 'queued';
+                const question = messages[idx - 1];
+                const visualAnswer = msg.status === 'completed' && msg.sources?.length &&
+                  question?.role === 'user' && question.imageContext
+                  ? citeVisualAnswer(msg.content, question.imageContext, msg.sources, msg.searchMode ?? 'wikipedia', question.content)
+                  : undefined;
                 const statsIdx = msg.stats ? assistantStatsList.indexOf(msg.stats) : -1;
                 const prevStats = statsIdx > 0 ? assistantStatsList[statsIdx - 1] : undefined;
 
@@ -833,7 +867,11 @@ export function ChatPage({
 
                           {msg.content ? (
                             <div className="relative">
-                              {msg.sources?.length ? (
+                              {visualAnswer ? (
+                                <VisualAnswer answer={visualAnswer} imageId={'evidence-' + question.id} />
+                              ) : question?.imageContext && msg.sources?.length ? (
+                                <span className="whitespace-pre-wrap">{msg.content}</span>
+                              ) : msg.sources?.length ? (
                                 <SourcedAnswer content={msg.content} sources={msg.sources}
                                   mode={msg.searchMode ?? 'wikipedia'} streaming={isStreaming} />
                               ) : <MessageMarkdown content={msg.content} />}
@@ -903,7 +941,7 @@ export function ChatPage({
                             variant="ghost"
                             size="xs"
                             leftIcon={copiedId === msg.id ? <Check className="h-3.5 w-3.5 text-[var(--success)]" /> : <Copy className="h-3.5 w-3.5" />}
-                            onClick={() => void copyText(msg.id, msg.content)}
+                            onClick={() => void copyText(msg.id, visualAnswer ? citationText(visualAnswer) : msg.content)}
                           >
                             {copiedId === msg.id ? 'Copied' : 'Copy'}
                           </Button>

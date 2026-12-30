@@ -2,6 +2,7 @@ import type { Passage, SearchMode } from './retrieval';
 import type { BackdropActivity } from '../types/infera';
 
 export const labels = {
+  classify: 'Cross-checking animal',
   vision: 'Detecting objects',
   ocr: 'Reading image text',
   visual: 'Selecting image evidence',
@@ -23,7 +24,7 @@ export type Trace = { events: TraceEvent[]; replay: boolean };
 
 export function activityFor(stage: Stage): BackdropActivity {
   switch (stage) {
-    case 'vision': case 'ocr': case 'visual': case 'web': case 'wikipedia': return 'retrieving';
+    case 'classify': case 'vision': case 'ocr': case 'visual': case 'web': case 'wikipedia': return 'retrieving';
     case 'routing': case 'sending': case 'evidence': case 'waiting': return 'waiting';
     case 'replay': return 'replay';
     case 'decoding': return 'decoding';

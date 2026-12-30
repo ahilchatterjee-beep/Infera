@@ -129,3 +129,11 @@ Attach, paste or drop one PNG, JPEG or WebP (8 MiB, 24 MP maximum). The browser 
 The browser keeps the original file local. Detection labels and OCR text (up to 10,000 characters) are stored with the conversation. Up to 12 ranked text chunks and object labels go to the configured Qwen2 endpoint. Responses can also enter chat history. Ask about “the image” to retrieve from the latest image again. Auto skips search for attachments. For combined web evidence, select Web search or Wikipedia and type a specific topic. Only the normal text query enters search.
 
 This is text-mediated retrieval. Common object labels and English OCR can miss details or produce errors. Qwen2 cannot inspect pixels, infer chart geometry or independently verify [Image] claims. Inspect the evidence disclosure under the question. If neither engine finds evidence, generation stops.
+
+For combined retrieval, prefix your question with a topic and colon, for example **Grace Hopper: What was her occupation?** The topic comes from your typed text. Image evidence stays out of search. Check the displayed source list when Qwen2 omits inline citations.
+
+A single dog or cat detection triggers an extra browser MobileNet V2 download on first use. A strong ImageNet breed vote can override the initial label. If predictions disagree, the chat flags the result for verification. The cross-check uses the full frame and can still be wrong.
+
+### Multimodal citation checks
+
+After a complete mixed image and search response, the UI matches sentences against that turn’s retrieved excerpts and observations. It rebuilds numeric links using the actual source order. Click [Image] to inspect the observations. Matching checks text, not the truth of a source or detection. Unverified paraphrases stay unlinked. Related excerpts are literal source text with separate citations, selected by word overlap or an exact topic title. They may cover only part of the question. Streaming and interrupted output is raw. Copy includes the displayed evidence and source URLs. Token traces preserve model output.

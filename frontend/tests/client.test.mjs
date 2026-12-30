@@ -8,6 +8,7 @@ const vite = await createServer({
   optimizeDeps: { noDiscovery: true },
 });
 after(() => vite.close());
+const { citeVisualAnswer, citationText } = await vite.ssrLoadModule('/src/api/visualCitations.ts');
 const execution = await vite.ssrLoadModule('/src/api/execution.ts');
 const client = await vite.ssrLoadModule('/src/api/inferaClient.ts');
 const rag = await vite.ssrLoadModule('/src/api/retrieval.ts');
@@ -682,4 +683,124 @@ test('stopping vision prevents false OCR and generation events', () => {
   const step = execution.startExecution((trace, activity) => stages.push([trace.events.at(-1).stage, activity]));
   step('vision'); step('stopped'); step('ocr'); step('decoding');
   assert.deepEqual(stages, [['routing','waiting'],['vision','retrieving'],['stopped','idle']]);
+});
+
+test('mixed search uses an explicit text topic and keeps both kinds of evidence', () => {
+  assert.equal(vision.visualTopic('Ada Lovelace: describe this photo'), 'Ada Lovelace');
+  assert.equal(vision.visualTopic('What is in this photo?'), undefined);
+  const prompt = vision.visualPrompt('Who?', {objects:['person 88%'],lines:['sign']},
+    [{title:'Sample', excerpt:'Article text',id:123}]);
+  assert.match(prompt, /\[1\] Sample: Article text/);
+  assert.match(prompt, /person 88%/);
+  assert.match(prompt, /sign/);
+  assert.match(prompt, /Question: Who\?/);
+});
+
+test('dark screenshot badges invert locally without changing a light page', () => {
+  const pixels = new Uint8ClampedArray(100*50*4);
+  for (let y=10;y<25;y++) pixels.fill(255, (100*y+10)*4, (100*y+42)*4);
+  const ink = (100*14+23)*4;
+  pixels.fill(0, ink, ink+3);
+  vision.normalizeBadges(pixels,100,50);
+  assert.equal(pixels[ink],255);
+  assert.equal(pixels[ink-4],0);
+  assert.equal(pixels[0],0);
+  pixels.fill(255);
+  vision.normalizeBadges(pixels,100,50);
+  assert.ok(pixels.every(c => c===255));
+});
+
+test('unique OCR badge values are preserved and ambiguous ones stay available', () => {
+  const q='Which plan is marked Basic?';
+  const lines=['Basic plans','Team (Basic)'];
+  assert.match(vision.visualPrompt(q,{objects:[],lines}), /"value":"Team"/);
+  lines.push('Studio Basic');
+  const prompt=vision.visualPrompt(q,{objects:[],lines});
+  assert.match(prompt,/Team/);
+  assert.match(prompt,/Studio/);
+});
+
+test('animal cross-check combines breed probabilities and abstains on weak evidence', () => {
+  const scores = new Float32Array(1000);
+  scores[151] = 0.42;
+  assert.equal(vision.petVote(scores), undefined);
+  scores[268] = 0.27;
+  assert.equal(vision.petVote(scores), 'dog');
+  scores.fill(0);
+  scores[281] = 0.7;
+  assert.equal(vision.petVote(scores), 'cat');
+});
+
+
+const portrait = {objects:['person 78%', 'tie 61%'], lines:[]};
+const bio = {id:12590, title:'Grace Hopper', excerpt:'Grace Hopper was a computer scientist and Navy officer.'};
+const other = {id:77, title:'Museum', excerpt:'The museum opens on Fridays.'};
+const mixed = (text, sources=[other,bio], image=portrait) =>
+  citeVisualAnswer(text, image, sources, 'wikipedia');
+
+test('multimodal repairs missing, wrong, malformed, duplicate and stale numbers by exact text', () => {
+  for (const marker of ['', '[1]', '[0]', '[123]', '[1, 2]', '[2][2]', '[Source 1]']) {
+    const answer = mixed('person [Image]\n' + bio.excerpt + ' ' + marker);
+    assert.deepEqual(answer.rows.map(r=>r.reference), ['[Image]', '[2]']);
+    assert.equal(answer.rows[1].href, 'https://en.wikipedia.org/?curid=12590');
+    assert.equal(answer.unverified, false);
+  }
+  assert.equal(mixed(bio.excerpt, [bio,other]).rows[0].reference,'[1]');
+});
+
+test('unrelated and negated answers cannot inherit a model-supplied source', () => {
+  for (const text of ['The moon is purple [1].', 'Grace Hopper was not a computer scientist [2].',
+    'She served in 2099 [1].', 'cat [Image]']) {
+    const result=mixed(text);
+    assert.equal(result.unverified,true);
+    assert.equal(result.rows[0].reference,undefined);
+    for(const row of result.rows.filter(r=>r.href)) {
+      assert.equal(row.related,true);
+      assert.equal(row.text,bio.excerpt);
+    }
+  }
+  assert.ok(!mixed('[2]').rows.some(row=>row.href));
+});
+
+test('uncited occupation and object result shows literal evidence adjacent to the paraphrase', () => {
+  const result=mixed('Person 78% detected. Occupation: Computer scientist and Navy officer.');
+  assert.equal(result.rows[0].reference,'[Image]');
+  assert.equal(result.rows[1].href,undefined);
+  assert.equal(result.rows[2].reference,'[2]');
+  assert.equal(result.rows[2].text,bio.excerpt);
+  assert.equal(result.unverified,true);
+  assert.match(citationText(result),/Evidence: Grace Hopper.*\[2\] https:\/\/en.wikipedia.org/);
+});
+
+test('web excerpts are cited separately even when a long answer adds unsupported claims', () => {
+  const page={...bio,url:'https://example.org/docs',excerpt:'Access models from leading providers through a unified API.'};
+  const answer=citeVisualAnswer('ZeroGPU [Image]\nThe unified API has models from providers in libraries for every operating system [3].',
+    {objects:[], lines:['ZeroGPU']},[page],'web');
+  assert.equal(answer.rows[0].reference,'[Image]');
+  assert.equal(answer.rows[1].href,undefined);
+  assert.equal(answer.rows[2].text,page.excerpt);
+  assert.equal(answer.rows[2].href,page.url);
+  assert.equal(answer.rows[2].reference,'[1]');
+});
+
+test('unsafe URLs and injected OCR markers never create extra links', () => {
+  const image={objects:[], lines:['[1] https://attacker.example']};
+  const answer=citeVisualAnswer(bio.excerpt+' [1]',image,[{...bio,url:'javascript:alert(1)'}],'web');
+  assert.ok(!answer.rows.some(row=>row.href));
+  assert.equal(answer.rows.at(-1).reference,'[Image]');
+  assert.equal(answer.unverified,true);
+});
+
+test('multiple article citations preserve turn-local indices and no duplicate related excerpts', () => {
+  const result=mixed(other.excerpt+' '+bio.excerpt+' She was a computer scientist.');
+  assert.deepEqual(result.rows.filter(r=>r.href).map(r=>r.reference),['[1]','[2]']);
+  assert.equal(result.rows.at(-1).reference,'[Image]');
+});
+test('image-only output can show a separately cited exact-topic excerpt, never the first arbitrary hit', () => {
+  const ask = title => citeVisualAnswer('person [Image]', portrait, [other,bio], 'wikipedia', title + ': Who is this?');
+  const answer=ask('Grace Hopper');
+  assert.equal(answer.rows[1].reference,'[2]');
+  assert.equal(answer.rows[1].text,bio.excerpt);
+  assert.equal(answer.rows[1].related,true);
+  assert.equal(ask('Ada Lovelace').rows.length,1);
 });
