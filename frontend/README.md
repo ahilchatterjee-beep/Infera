@@ -133,3 +133,7 @@ This is text-mediated retrieval. Common object labels and English OCR can miss d
 For combined retrieval, prefix your question with a topic and colon, for example **Grace Hopper: What was her occupation?** The topic comes from your typed text. Image evidence stays out of search. Check the displayed source list when Qwen2 omits inline citations.
 
 A single dog or cat detection triggers an extra browser MobileNet V2 download on first use. A strong ImageNet breed vote can override the initial label. If predictions disagree, the chat flags the result for verification. The cross-check uses the full frame and can still be wrong.
+
+### Multimodal citation checks
+
+After a complete mixed image and search response, the UI matches sentences against that turn’s retrieved excerpts and observations. It rebuilds numeric links using the actual source order. Click [Image] to inspect the observations. Matching checks text, not the truth of a source or detection. Unverified paraphrases stay unlinked. Related excerpts are literal source text with separate citations, selected by word overlap or an exact topic title. They may cover only part of the question. Streaming and interrupted output is raw. Copy includes the displayed evidence and source URLs. Token traces preserve model output.
