@@ -101,7 +101,7 @@ export function LivingCoreEntity({
     const render = () => {
       const curAct = actRef.current;
       const isDark = themeRef.current === 'dark';
-      const phaseMult = curAct === 'decoding' ? 2.6 : curAct === 'prefill' ? 1.85 : curAct === 'error' ? 0.5 : 1;
+      const phaseMult = curAct === 'retrieving' ? 1.55 : curAct === 'waiting' ? 1.2 : curAct === 'decoding' ? 2.6 : curAct === 'prefill' ? 1.85 : curAct === 'error' ? 0.5 : 1;
       const spd = Math.max(0.15, speedRef.current) * phaseMult;
 
       if (animate) {

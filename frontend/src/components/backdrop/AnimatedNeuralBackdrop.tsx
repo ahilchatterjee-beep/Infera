@@ -151,7 +151,7 @@ export function AnimatedNeuralBackdrop({
       const curAct = activityRef.current;
       const factor = Math.max(0.05, Math.min(1.2, intensityRef.current / 100));
       const isDark = curTheme === 'dark';
-      const phaseBoost = curAct === 'decoding' ? 2.4 : curAct === 'prefill' ? 1.8 : curAct === 'error' ? 0.85 : 1;
+      const phaseBoost = curAct === 'retrieving' ? 1.45 : curAct === 'decoding' ? 2.4 : curAct === 'prefill' ? 1.8 : curAct === 'error' ? 0.85 : 1;
       const spd = Math.max(0.15, speedRef.current) * phaseBoost;
 
       if (animate) time += dt * 0.001 * spd;

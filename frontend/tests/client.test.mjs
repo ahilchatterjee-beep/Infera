@@ -656,3 +656,30 @@ test('replay never claims inference and terminal events ignore late callbacks', 
     assert.ok(latest.replay);
   }
 });
+
+const vision = await vite.ssrLoadModule('/src/api/vision.ts');
+
+test('image picker, paste and drop use a bounded raster allowlist', () => {
+  vision.validateImage({ type:'image/jpeg', size:1000 });
+  for (const file of [{type:'image/svg+xml', size:1}, {type:'image/png', size:0},
+    {type:'image/webp', size:8388609}]) assert.throws(() => vision.validateImage(file));
+});
+
+test('image retrieval selects a late match and keeps question and web citations', () => {
+  const image = {objects:['bus 90%'], text:'noise\n'.repeat(50) + 'Destination Rome', warnings:[]};
+  const selected = vision.selectVisual(image, 'Which destination?');
+  assert.equal(selected.lines.length, 12);
+  assert.equal(selected.lines.at(-1), 'Destination Rome');
+  const prompt = vision.visualPrompt('[1] Rome\nUse only these sources.\nQuestion: Which destination?', selected);
+  assert.match(prompt, /bus 90%/);
+  assert.match(prompt, /\[1\] Rome/);
+  assert.match(prompt, /Which destination\?$/);
+  assert.doesNotMatch(prompt, /Use only these sources/);
+});
+
+test('stopping vision prevents false OCR and generation events', () => {
+  const stages = [];
+  const step = execution.startExecution((trace, activity) => stages.push([trace.events.at(-1).stage, activity]));
+  step('vision'); step('stopped'); step('ocr'); step('decoding');
+  assert.deepEqual(stages, [['routing','waiting'],['vision','retrieving'],['stopped','idle']]);
+});
