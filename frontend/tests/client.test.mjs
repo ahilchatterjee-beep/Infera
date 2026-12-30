@@ -804,3 +804,21 @@ test('image-only output can show a separately cited exact-topic excerpt, never t
   assert.equal(answer.rows[1].related,true);
   assert.equal(ask('Ada Lovelace').rows.length,1);
 });
+
+test('fresh chats never inherit the inspector replay or a previous answer', () => {
+  for (const last of [undefined, {role:'user'}, {role:'assistant',status:'error'}]) {
+    assert.deepEqual(execution.waterfallState(last), {tokens:[],status:'Idle',replay:false});
+  }
+});
+
+test('waterfall distinguishes waiting, streaming, completed and replayed tokens', () => {
+  const reply = {role:'assistant',status:'sending',tokens:[]};
+  assert.equal(execution.waterfallState(reply).status, 'Waiting');
+  reply.status='generating';
+  reply.tokens.push({token_id:42,text:'hello'});
+  assert.equal(execution.waterfallState(reply).status,'Live');
+  reply.status='completed';
+  assert.equal(execution.waterfallState(reply).status,'Last reply');
+  assert.equal(execution.waterfallState(reply).tokens[0].token_id,42);
+  assert.equal(execution.waterfallState({...reply,trace:{replay:true}}).status,'Replay');
+});

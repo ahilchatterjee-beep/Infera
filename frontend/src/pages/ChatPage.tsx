@@ -813,7 +813,7 @@ export function ChatPage({
                       <InferaLogo size={24} glow={isStreaming} />
                     </div>
                     <div className="min-w-0 flex-1">
-                      {msg.trace && <ExecutionTrace trace={msg.trace} />}
+                      {msg.trace && <ExecutionTrace trace={msg.trace} message={msg} question={question} />}
                       {msg.status === 'error' ? (
                         <div className="rounded-[14px] border border-[rgba(251,113,133,0.42)] bg-[var(--error-soft)] p-3.5 text-sm space-y-2 backdrop-blur-md">
                           <div className="flex items-center gap-2 font-medium text-[var(--error)]">
