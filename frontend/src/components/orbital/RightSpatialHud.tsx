@@ -1,9 +1,10 @@
-import { ExecutionTrace } from './ExecutionTrace';
+import { waterfallState } from '../../api/execution';
+import { ExecutionTrace, Waterfall } from './ExecutionTrace';
 import { useEffect, useRef } from 'react';
-import { Activity, Braces, Sparkles } from 'lucide-react';
+import { Activity, Sparkles } from 'lucide-react';
 import { useInfera } from '../../state/store';
 import { formatNumber } from '../../utils/format';
-import { Badge, DataSourceBadge } from '../ui';
+import { Badge } from '../ui';
 
 /**
  * Right-hand Orbital Spatial HUD wing (shown on xl+ when HUD toggle is enabled).
@@ -18,13 +19,13 @@ export function RightSpatialHud({ speedMultiplier = 1 }: { speedMultiplier?: num
     activeConversation,
     backdropActivity,
     inspectedTokens,
+    setInspectedTokens,
     connectionStatus,
     serverMetrics,
     setActiveSection,
   } = useInfera();
 
   const nebulaRef = useRef<HTMLCanvasElement | null>(null);
-  const heatRef = useRef<HTMLCanvasElement | null>(null);
   const rotRef = useRef({ ry: 0.4, rx: 0.2, dragging: false, lx: 0, ly: 0 });
   const actRef = useRef(backdropActivity);
   const themeRef = useRef(resolvedTheme);
@@ -172,68 +173,29 @@ export function RightSpatialHud({ speedMultiplier = 1 }: { speedMultiplier?: num
     };
   }, [settings.reducedMotion]);
 
-  // Dynamic-aspect ambient density plasma heatmap
-  useEffect(() => {
-    const canvas = heatRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const systemReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-    const animate = !settings.reducedMotion && !systemReduced;
-
-    let w = 90;
-    let h = 112;
-    const fit = () => {
-      const rect = canvas.getBoundingClientRect();
-      w = Math.max(48, Math.floor(rect.width || 90));
-      h = Math.max(48, Math.floor(rect.height || 112));
-      canvas.width = w;
-      canvas.height = h;
-    };
-    fit();
-    const ro = new ResizeObserver(fit);
-    ro.observe(canvas);
-
-    let t = 0;
-    let rafId = 0;
-
-    const draw = () => {
-      if (animate) t += 0.04 * spdRef.current * (actRef.current === 'decoding' ? 2 : 1);
-      ctx.clearRect(0, 0, w, h);
-      const blobs = [
-        { x: 0.36 + Math.sin(t * 0.8) * 0.14, y: 0.38 + Math.cos(t * 0.6) * 0.12, c: '0, 240, 255' },
-        { x: 0.65 + Math.cos(t * 0.7) * 0.12, y: 0.36 + Math.sin(t * 0.9) * 0.12, c: '255, 191, 71' },
-        { x: 0.5 + Math.sin(t * 0.5) * 0.16, y: 0.72 + Math.cos(t * 0.75) * 0.08, c: '179, 102, 255' },
-      ];
-      for (const b of blobs) {
-        const g = ctx.createRadialGradient(b.x * w, b.y * h, 1, b.x * w, b.y * h, Math.max(w, h) * 0.44);
-        g.addColorStop(0, `rgba(${b.c}, 0.92)`);
-        g.addColorStop(0.55, `rgba(${b.c}, 0.32)`);
-        g.addColorStop(1, `rgba(${b.c}, 0)`);
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, w, h);
-      }
-      if (animate) rafId = window.requestAnimationFrame(draw);
-    };
-    draw();
-    return () => {
-      window.cancelAnimationFrame(rafId);
-      ro.disconnect();
-    };
-  }, [settings.reducedMotion]);
-
   const isLive = connectionStatus === 'connected';
   const activeSlots = serverMetrics?.active_requests ?? 0;
   const last = activeSection === 'chat' ? activeConversation?.messages.at(-1) : undefined;
-  const recentTokens = (last?.trace ? last.tokens ?? [] : inspectedTokens.tokens).slice(-6);
+  const stream = activeSection === 'chat' ? waterfallState(last) : {
+    tokens: inspectedTokens.tokens,
+    status: inspectedTokens.source === 'live' ? 'Inspected' : 'Replay',
+    replay: inspectedTokens.source === 'replay',
+  };
 
   return (
     <aside
       aria-label="Right spatial telemetry HUD"
       className="infera-right-hud-surface infera-wing-right hidden xl:flex w-[240px] 2xl:w-[258px] shrink-0 h-full flex-col gap-2.5 overflow-y-auto p-2.5 relative z-20"
     >
-      {last?.trace && <ExecutionTrace trace={last.trace} compact />}
+      {last?.trace && <ExecutionTrace trace={last.trace} message={last} compact />}
+      <Waterfall tokens={stream.tokens} status={stream.status} onInspect={() => {
+        if (activeSection === 'chat') setInspectedTokens({
+          label: activeConversation?.messages.at(-2)?.content ?? 'Chat',
+          source: stream.replay ? 'replay' : 'live',
+          tokens: stream.tokens,
+        });
+        setActiveSection('tokens');
+      }} />
       {/* Semantic Nebula */}
       <div className="infera-glass-accent rounded-[12px] p-2.5 space-y-2">
         <div className="flex items-center justify-between gap-2 whitespace-nowrap">
@@ -268,42 +230,7 @@ export function RightSpatialHud({ speedMultiplier = 1 }: { speedMultiplier?: num
         </p>
       </div>
 
-      {/* Token Waterfall + Ambient Density */}
-      <div className="infera-glass rounded-[12px] p-2.5 space-y-2">
-        <div className="flex items-center justify-between gap-2 whitespace-nowrap">
-          <span className="inline-flex items-center gap-1.5 font-display text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--text-primary)]">
-            <Braces className="h-3 w-3 text-[var(--accent-violet)] shrink-0" /> Waterfall
-          </span>
-          <DataSourceBadge mode={last?.trace ? (last.trace.replay ? 'replay' : 'live') : inspectedTokens.source === 'live' ? 'live' : 'replay'} compact />
-        </div>
-        <div className="grid grid-cols-12 gap-1.5 items-stretch">
-          <div className="col-span-7 flex flex-col gap-1 rounded-[8px] border border-[var(--border)] bg-[var(--code-bg)] p-1.5 font-mono text-[9.5px] tabular-nums">
-            {recentTokens.map((t) => (
-              <div key={t.index} className="flex items-center justify-between gap-1 rounded bg-[var(--accent-soft)]/50 px-1.5 py-0.5 leading-tight">
-                <span className="text-[var(--accent)] font-semibold shrink-0">{t.token_id}</span>
-                <span className="truncate text-[var(--text-secondary)]">
-                  {t.text === '' ? '⟨·⟩' : t.text.replace(/\n/g, '↵').replace(/^ /, '·')}
-                </span>
-              </div>
-            ))}
-          </div>
-          <div className="col-span-5 flex flex-col gap-1">
-            <div className="flex-1 min-h-[110px] overflow-hidden rounded-[8px] border border-[var(--border)] bg-[var(--code-bg)]">
-              <canvas ref={heatRef} className="block h-full w-full" aria-hidden="true" />
-            </div>
-            <span className="text-center font-mono text-[8px] uppercase text-[var(--text-muted)] whitespace-nowrap">
-              Density
-            </span>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={() => setActiveSection('tokens')}
-          className="w-full rounded-[7px] border border-[var(--border-strong)]/60 bg-[var(--accent-soft)]/40 py-1 text-[10px] font-mono font-medium text-[var(--accent-hover)] hover:shadow-[var(--glow-cyan)] cursor-pointer transition-all"
-        >
-          Open Token Inspector →
-        </button>
-      </div>
+
 
       {/* Server Matrix */}
       <div className="infera-glass rounded-[12px] p-2.5 space-y-2">

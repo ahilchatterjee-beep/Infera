@@ -59,3 +59,14 @@ export function startExecution(publish: (trace: Trace, activity: BackdropActivit
   step('routing');
   return step;
 }
+
+// Chat owns its own stream. Never fall back to another conversation or a demo.
+export function waterfallState(last: import('../types/infera').ChatMessage | undefined) {
+  const reply = last?.role === 'assistant' ? last : undefined;
+  const tokens = reply?.tokens ?? [];
+  const replay = !!reply?.trace?.replay || reply?.stats?.source === 'replay';
+  const active = ['sending','queued','prefill','generating'].includes(reply?.status ?? '');
+  const status = replay ? 'Replay' : active ? (tokens.length ? 'Live' : 'Waiting')
+    : tokens.length ? 'Last reply' : 'Idle';
+  return {tokens, status, replay};
+}
